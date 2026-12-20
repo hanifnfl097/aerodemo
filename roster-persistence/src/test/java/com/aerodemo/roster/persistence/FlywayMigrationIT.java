@@ -1,0 +1,208 @@
+package com.aerodemo.roster.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.aerodemo.roster.testsupport.DatabaseCleaner;
+import com.aerodemo.roster.testsupport.persistence.PersistenceIntegrationTest;
+import jakarta.persistence.EntityManagerFactory;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** PRD 8: migrations V1 to V4 build the schema of PRD 7 and its constraints hold. */
+@PersistenceIntegrationTest
+class FlywayMigrationIT {
+
+  private static final String CHECK_VIOLATION = "23514";
+  private static final String EXCLUSION_VIOLATION = "23P01";
+  private static final String UNIQUE_VIOLATION = "23505";
+
+  @Autowired JdbcTemplate jdbc;
+  @Autowired DatabaseCleaner cleaner;
+  @Autowired EntityManagerFactory entityManagerFactory;
+
+  @BeforeEach
+  void clean() {
+    cleaner.truncateAll();
+  }
+
+  @Test
+  void createsEveryTableOfMilestoneOne() {
+    List<String> tables =
+        jdbc.queryForList(
+            "select tablename from pg_tables where schemaname = 'public'", String.class);
+
+    assertThat(tables)
+        .contains(
+            "airports",
+            "aircraft_types",
+            "aircraft_type_complements",
+            "crew_members",
+            "crew_qualifications",
+            "crew_credentials",
+            "crew_hour_baselines",
+            "crew_absences",
+            "users",
+            "refresh_tokens");
+  }
+
+  @Test
+  void hibernateValidatesTheSchema() {
+    // The context only starts when ddl-auto=validate accepts every entity mapping.
+    assertThat(entityManagerFactory.isOpen()).isTrue();
+  }
+
+  @Test
+  void btreeGistExtensionIsInstalled() {
+    Integer count =
+        jdbc.queryForObject(
+            "select count(*) from pg_extension where extname = 'btree_gist'", Integer.class);
+    assertThat(count).isEqualTo(1);
+  }
+
+  @Test
+  void overlappingAbsencesOfOneCrewMemberAreRejected() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    insertAbsence(crew, "2027-01-10", "2027-01-14");
+
+    assertThatThrownBy(() -> insertAbsence(crew, "2027-01-14", "2027-01-16"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(EXCLUSION_VIOLATION));
+  }
+
+  @Test
+  void adjacentAbsencesAndOtherCrewAreAllowed() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID other = insertCrew("AD-9002", "CABIN", "PURSER");
+    insertAbsence(crew, "2027-01-10", "2027-01-14");
+
+    insertAbsence(crew, "2027-01-15", "2027-01-16");
+    insertAbsence(other, "2027-01-10", "2027-01-14");
+
+    assertThat(jdbc.queryForObject("select count(*) from crew_absences", Integer.class))
+        .isEqualTo(3);
+  }
+
+  @Test
+  void positionMustMatchRoleGroup() {
+    assertThatThrownBy(() -> insertCrew("AD-9001", "COCKPIT", "PURSER"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+  }
+
+  @Test
+  void crewAccountMustLinkToCrewMemberAndOthersMustNot() {
+    UUID crew = insertCrew("AD-9001", "CABIN", "FLIGHT_ATTENDANT");
+
+    assertThatThrownBy(() -> insertUser("ad-9001", "CREW", null))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+    assertThatThrownBy(() -> insertUser("admin2", "ADMIN", crew))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+
+    insertUser("ad-9001", "CREW", crew);
+    assertThatThrownBy(() -> insertUser("ad-9001b", "CREW", crew))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(UNIQUE_VIOLATION));
+  }
+
+  @Test
+  void usernameMustBeLowerCase() {
+    assertThatThrownBy(() -> insertUser("Admin", "ADMIN", null))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+  }
+
+  @Test
+  void credentialAndQualificationRangesAreChecked() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID type = insertAircraftType("Z999");
+
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    """
+                    insert into crew_credentials (crew_member_id, type, valid_from, valid_until)
+                    values (?, 'MEDICAL', date '2027-01-10', date '2027-01-10')
+                    """,
+                    crew))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    """
+                    insert into crew_qualifications
+                      (crew_member_id, aircraft_type_id, valid_from, valid_until)
+                    values (?, ?, date '2027-01-10', date '2027-01-09')
+                    """,
+                    crew,
+                    type))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+  }
+
+  private UUID insertCrew(String employeeNo, String roleGroup, String position) {
+    UUID airport = insertAirportIfMissing();
+    return jdbc.queryForObject(
+        """
+        insert into crew_members
+          (employee_no, full_name, role_group, position, base_airport_id, hired_on)
+        values (?, 'Fiktif', ?, ?, ?, date '2020-01-01') returning id
+        """,
+        UUID.class,
+        employeeNo,
+        roleGroup,
+        position,
+        airport);
+  }
+
+  private UUID insertAirportIfMissing() {
+    List<UUID> existing =
+        jdbc.queryForList("select id from airports where iata_code = 'CGK'", UUID.class);
+    if (!existing.isEmpty()) {
+      return existing.getFirst();
+    }
+    return jdbc.queryForObject(
+        """
+        insert into airports (iata_code, name, city, timezone)
+        values ('CGK', 'Bandara Fiktif', 'Tangerang', 'Asia/Jakarta') returning id
+        """,
+        UUID.class);
+  }
+
+  private UUID insertAircraftType(String code) {
+    return jdbc.queryForObject(
+        "insert into aircraft_types (code, name) values (?, 'Fiktif') returning id",
+        UUID.class,
+        code);
+  }
+
+  private void insertAbsence(UUID crew, String start, String end) {
+    jdbc.update(
+        """
+        insert into crew_absences (crew_member_id, type, start_date, end_date)
+        values (?, 'ANNUAL_LEAVE', cast(? as date), cast(? as date))
+        """,
+        crew,
+        start,
+        end);
+  }
+
+  private void insertUser(String username, String role, UUID crew) {
+    jdbc.update(
+        "insert into users (username, password_hash, role, crew_member_id) values (?, 'x', ?, ?)",
+        username,
+        role,
+        crew);
+  }
+
+  private static String sqlState(Throwable e) {
+    Throwable cause = e;
+    while (cause != null) {
+      if (cause instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+      cause = cause.getCause();
+    }
+    throw new AssertionError("No SQLException in chain of " + e, e);
+  }
+}
