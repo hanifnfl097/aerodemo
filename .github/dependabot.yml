@@ -17,3 +17,7 @@ updates:
     directory: /docker
     schedule:
       interval: weekly
+    ignore:
+      # PRD 4 pins the runtime to Java 21 LTS; only patch and minor image updates are wanted.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]

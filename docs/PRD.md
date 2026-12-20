@@ -523,12 +523,12 @@ Migrasi ada di `roster-persistence/src/main/resources/db/migration`, dinamai `V<
 | --- | --- |
 | `V1__extensions.sql` | `CREATE EXTENSION IF NOT EXISTS btree_gist` |
 | `V2__reference.sql` | `airports`, `aircraft_types`, `aircraft_type_complements` |
-| `V3__crew.sql` | `crew_members`, `crew_qualifications`, `crew_credentials`, crew\_hour\_baselines |
+| `V3__crew.sql` | `crew_members`, `crew_qualifications`, `crew_credentials`, crew\_hour\_baselines, `crew_absences` (dipindah dari V8, lihat ADR 0002 butir 1) |
 | `V4__users.sql` | `users`, `refresh_tokens` |
 | `V5__roster.sql` | `roster_periods`, `flights`, `pairings`, `pairing_legs` |
 | `V6__solver_runs.sql` | `solver_runs`, `solver_suggestions` |
 | `V7__assignments.sql` | `assignments` beserta constraint exclusion |
-| `V8__requests.sql` | `leave_requests`, `swap_requests`, `crew_absences` |
+| `V8__requests.sql` | `leave_requests`, `swap_requests`, FK `crew_absences.leave_request_id` |
 | `V9__audit.sql` | `audit_events` beserta trigger append-only |
 | `V10__notifications_idempotency.sql` | `notifications`, `idempotency_keys` |
 
@@ -560,7 +560,7 @@ CREATE TABLE assignments (
     DEFERRABLE INITIALLY IMMEDIATE
 );
 
--- V8: absensi satu kru tidak boleh tumpang tindih
+-- V3 (semula V8, ADR 0002 butir 1): absensi satu kru tidak boleh tumpang tindih
 ALTER TABLE crew_absences ADD CONSTRAINT ex_absence_no_overlap
   EXCLUDE USING gist (crew_member_id WITH =, daterange(start_date, end_date, '[]') WITH &&);
 

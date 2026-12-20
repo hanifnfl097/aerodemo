@@ -1,4 +1,21 @@
 # Tests: the datasource comes from Testcontainers (@ServiceConnection), not from here.
+roster:
+  docs:
+    enabled: true
+  security:
+    jwt:
+      secret: test-only-jwt-secret-not-used-anywhere-else-0123
+    # Fast hashing; strength 12 is covered by the profile defaults, not by tests.
+    bcrypt-strength: 4
+    rate-limit:
+      # Tests send many requests from one address; RateLimitIT lowers these again.
+      login-per-minute: 100000
+      other-per-minute: 100000
+  demo:
+    enabled: true
+    seed-on-startup: false
+    password: demo-password-for-tests
+
 logging:
   level:
     org.testcontainers: INFO

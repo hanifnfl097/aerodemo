@@ -31,8 +31,9 @@
     <archunit.version>1.5.1</archunit.version>
     <!-- Property-based testing, replaces jqwik (ADR 0002 item 8); used from M3 -->
     <jetcheck.version>0.3.0</jetcheck.version>
-    <!-- Recorded now, used from later milestones -->
     <springdoc.version>3.3.0</springdoc.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <!-- Recorded now, used from later milestones -->
     <ortools.version>9.15.6755</ortools.version>
 
     <!-- Plugins -->
@@ -92,11 +93,28 @@
         <artifactId>roster-persistence</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>com.aerodemo.roster</groupId>
+        <artifactId>roster-persistence</artifactId>
+        <version>${project.version}</version>
+        <type>test-jar</type>
+        <scope>test</scope>
+      </dependency>
 
       <dependency>
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
       </dependency>
       <dependency>
         <groupId>org.jetbrains</groupId>
