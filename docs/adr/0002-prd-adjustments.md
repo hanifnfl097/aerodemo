@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3 disetujui pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0)
+- Status: diterima (butir 1 sampai 3 dan 8 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -25,6 +25,10 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
 7. **Kelas `*Application` dikecualikan dari JaCoCo.**
    - Alasan: kelas itu hanya berisi `main()` dan tidak dijalankan oleh tes `@SpringBootTest`.
    - Cakupan dihitung dari gabungan tes unit dan integrasi (`jacoco.exec` + `jacoco-it.exec`), karena di modul Spring sebagian besar kode baru tersentuh oleh tes `*IT`.
+
+8. **Tes properti memakai jetCheck 0.3.0, bukan jqwik** (PRD bagian 4 dan 20).
+   - Alasan: sejak jqwik 1.10.1, library itu mencetak permintaan agar agent AI tidak memakainya. Pemilik proyek memutuskan menggantinya pada 2026-12-20. Perbandingan kandidat ada di ADR 0001.
+   - Konsekuensi: "Properti jqwik 1 sampai 6" di PRD 20 dan DoD M3 dibaca sebagai properti yang sama, ditulis dengan jetCheck. Seed tetap dicatat di log sesuai PRD 20.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

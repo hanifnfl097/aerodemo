@@ -29,6 +29,8 @@
     <spring-boot.version>4.2.1</spring-boot.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <archunit.version>1.5.1</archunit.version>
+    <!-- Property-based testing, replaces jqwik (ADR 0002 item 8); used from M3 -->
+    <jetcheck.version>0.3.0</jetcheck.version>
     <!-- Recorded now, used from later milestones -->
     <springdoc.version>3.3.0</springdoc.version>
     <ortools.version>9.15.6755</ortools.version>
@@ -95,6 +97,12 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jetbrains</groupId>
+        <artifactId>jetCheck</artifactId>
+        <version>${jetcheck.version}</version>
+        <scope>test</scope>
       </dependency>
     </dependencies>
   </dependencyManagement>
