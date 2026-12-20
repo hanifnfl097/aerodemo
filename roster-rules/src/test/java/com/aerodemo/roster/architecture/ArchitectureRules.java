@@ -1,15 +1,23 @@
 package com.aerodemo.roster.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -117,6 +125,75 @@ public final class ArchitectureRules {
               "only "
                   + CLOCK_CONFIG_SIMPLE_NAME
                   + " may call Instant.now(), LocalDate.now() or Clock.system*()")
+          .allowEmptyShould(true);
+
+  private static final String REST_CONTROLLER =
+      "org.springframework.web.bind.annotation.RestController";
+  private static final String REQUEST_MAPPING =
+      "org.springframework.web.bind.annotation.RequestMapping";
+  private static final String PRE_AUTHORIZE =
+      "org.springframework.security.access.prepost.PreAuthorize";
+
+  private static final DescribedPredicate<JavaMethod> HANDLER_METHOD =
+      new DescribedPredicate<>("are request handlers of a @RestController") {
+        @Override
+        public boolean test(JavaMethod method) {
+          return method.getOwner().isAnnotatedWith(REST_CONTROLLER)
+              && method.isMetaAnnotatedWith(REQUEST_MAPPING);
+        }
+      };
+
+  private static final ArchCondition<JavaMethod> EXPOSE_PERSISTENCE_TYPES =
+      new ArchCondition<>("expose persistence types") {
+        @Override
+        public void check(JavaMethod method, ConditionEvents events) {
+          for (JavaClass type : method.getReturnType().getAllInvolvedRawTypes()) {
+            if (type.getPackageName().startsWith(BASE_PACKAGE + ".persistence")) {
+              events.add(
+                  SimpleConditionEvent.satisfied(
+                      method, method.getFullName() + " returns " + type.getName()));
+            }
+          }
+        }
+      };
+
+  /** Rule 4: controllers return DTO records, never entities (PRD 5), not even inside generics. */
+  public static final ArchRule CONTROLLERS_DO_NOT_RETURN_PERSISTENCE_TYPES =
+      noMethods()
+          .that(HANDLER_METHOD)
+          .should(EXPOSE_PERSISTENCE_TYPES)
+          .as("controllers must not return persistence types, also not inside generics")
+          .allowEmptyShould(true);
+
+  /** Rule 5: constructor injection only (PRD 5). */
+  public static final ArchRule NO_FIELD_INJECTION =
+      noFields()
+          .should()
+          .beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
+          .orShould()
+          .beAnnotatedWith("jakarta.inject.Inject")
+          .as("dependencies are injected through constructors, never into fields")
+          .allowEmptyShould(true);
+
+  /**
+   * Rule 6: feature packages of the API (auth, crew, user, ...) never depend on each other in a
+   * cycle.
+   */
+  public static final ArchRule API_FEATURE_PACKAGES_ARE_FREE_OF_CYCLES =
+      slices()
+          .matching(BASE_PACKAGE + ".api.(*)..")
+          .should()
+          .beFreeOfCycles()
+          .as("api feature packages must be free of cycles")
+          .allowEmptyShould(true);
+
+  /** Rule 7: every endpoint states its access rule explicitly (PRD 14), public ones included. */
+  public static final ArchRule HANDLERS_DECLARE_PRE_AUTHORIZE =
+      methods()
+          .that(HANDLER_METHOD)
+          .should()
+          .beAnnotatedWith(PRE_AUTHORIZE)
+          .as("every request handler must declare @PreAuthorize")
           .allowEmptyShould(true);
 
   /** Excludes this test jar itself, which holds deliberate violations used as fixtures. */

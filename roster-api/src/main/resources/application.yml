@@ -17,6 +17,45 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+roster:
+  calendar-zone: ${ROSTER_CALENDAR_ZONE:Asia/Jakarta}
+  cors:
+    allowed-origins: ${ROSTER_CORS_ALLOWED_ORIGINS:}
+  docs:
+    enabled: false
+  security:
+    jwt:
+      # No default: every profile sets it, demo and prod only from the environment.
+      secret: ${ROSTER_JWT_SECRET}
+      access-token-ttl: 15m
+      refresh-token-ttl: 7d
+    login:
+      max-failed-attempts: 5
+      lockout-duration: 15m
+    rate-limit:
+      enabled: true
+      login-per-minute: 10
+      other-per-minute: 300
+    bcrypt-strength: 12
+    trust-forwarded-headers: false
+  demo:
+    enabled: false
+    seed-on-startup: false
+    password: ${ROSTER_DEMO_PASSWORD:}
+
+springdoc:
+  api-docs:
+    enabled: ${roster.docs.enabled}
+  swagger-ui:
+    enabled: ${roster.docs.enabled}
+    operations-sorter: method
+    tags-sorter: alpha
+  writer-with-order-by-keys: true
+  default-produces-media-type: application/json
 
 management:
   endpoints:

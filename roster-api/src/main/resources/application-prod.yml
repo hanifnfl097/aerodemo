@@ -5,6 +5,10 @@ spring:
     username: ${ROSTER_DB_USER}
     password: ${ROSTER_DB_PASSWORD}
 
+roster:
+  docs:
+    enabled: ${ROSTER_DOCS_ENABLED:false}
+
 logging:
   structured:
     format:

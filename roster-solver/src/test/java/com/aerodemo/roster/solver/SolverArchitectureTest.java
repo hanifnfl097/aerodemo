@@ -24,4 +24,9 @@ class SolverArchitectureTest {
   void onlyClockConfigReadsSystemClock() {
     ArchitectureRules.NO_SYSTEM_CLOCK_OUTSIDE_CLOCK_CONFIG.check(production);
   }
+
+  @Test
+  void noFieldInjection() {
+    ArchitectureRules.NO_FIELD_INJECTION.check(production);
+  }
 }

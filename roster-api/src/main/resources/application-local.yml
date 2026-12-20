@@ -1,7 +1,19 @@
-# Local development: database from docker/compose.yaml, plain-text logs.
+# Local development: database from docker/compose.yaml, plain-text logs, seed and Swagger on.
 # Defaults match .env.example so `./mvnw -pl roster-api spring-boot:run` works without exports.
 spring:
   datasource:
     url: ${ROSTER_DB_URL:jdbc:postgresql://localhost:5433/roster}
     username: ${ROSTER_DB_USER:roster}
     password: ${ROSTER_DB_PASSWORD:roster}
+
+roster:
+  docs:
+    enabled: true
+  security:
+    jwt:
+      # Development-only fallback, never used by demo or prod.
+      secret: ${ROSTER_JWT_SECRET:local-development-only-jwt-secret-0123456789}
+  demo:
+    enabled: true
+    seed-on-startup: true
+    password: ${ROSTER_DEMO_PASSWORD:replace-me}

@@ -1,9 +1,17 @@
-# Public demo: same hardening as prod, JSON logs. Seed and reset endpoint arrive in M1/M6.
+# Public demo: same hardening as prod, JSON logs, seed and Swagger on. Reset endpoint arrives in M6.
 spring:
   datasource:
     url: ${ROSTER_DB_URL}
     username: ${ROSTER_DB_USER}
     password: ${ROSTER_DB_PASSWORD}
+
+roster:
+  docs:
+    enabled: true
+  demo:
+    enabled: true
+    seed-on-startup: true
+    password: ${ROSTER_DEMO_PASSWORD}
 
 logging:
   structured:

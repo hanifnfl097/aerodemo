@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.aerodemo.roster.api.support.PostgresTestcontainersConfig;
+import com.aerodemo.roster.api.support.AbstractApiIT;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import org.flywaydb.core.Flyway;
@@ -13,27 +13,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
-/** M0: the API context starts against a real PostgreSQL and reports healthy. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import(PostgresTestcontainersConfig.class)
-class ApplicationSmokeIT {
+/** The API context starts against a real PostgreSQL and reports healthy. */
+class ApplicationSmokeIT extends AbstractApiIT {
 
-  @Autowired MockMvc mockMvc;
-  @Autowired Clock clock;
+  @Autowired Clock injectedClock;
   @Autowired Flyway flyway;
 
   @ParameterizedTest
   @ValueSource(
       strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
-  void healthEndpointsReportUp(String path) throws Exception {
+  void healthEndpointsReportUpWithoutToken(String path) throws Exception {
     mockMvc
         .perform(get(path))
         .andExpect(status().isOk())
@@ -43,7 +33,7 @@ class ApplicationSmokeIT {
 
   @Test
   void clockBeanIsUtc() {
-    assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
+    assertThat(injectedClock.getZone()).isEqualTo(ZoneOffset.UTC);
   }
 
   @Test
