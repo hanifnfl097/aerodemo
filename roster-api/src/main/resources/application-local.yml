@@ -1,0 +1,7 @@
+# Local development: database from docker/compose.yaml, plain-text logs.
+# Defaults match .env.example so `./mvnw -pl roster-api spring-boot:run` works without exports.
+spring:
+  datasource:
+    url: ${ROSTER_DB_URL:jdbc:postgresql://localhost:5433/roster}
+    username: ${ROSTER_DB_USER:roster}
+    password: ${ROSTER_DB_PASSWORD:roster}

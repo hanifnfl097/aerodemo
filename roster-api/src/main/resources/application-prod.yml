@@ -1,0 +1,11 @@
+# Production-like: no seed, no demo accounts, JSON logs. Every connection value from env.
+spring:
+  datasource:
+    url: ${ROSTER_DB_URL}
+    username: ${ROSTER_DB_USER}
+    password: ${ROSTER_DB_PASSWORD}
+
+logging:
+  structured:
+    format:
+      console: ecs

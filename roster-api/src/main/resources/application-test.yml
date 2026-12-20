@@ -1,0 +1,4 @@
+# Tests: the datasource comes from Testcontainers (@ServiceConnection), not from here.
+logging:
+  level:
+    org.testcontainers: INFO

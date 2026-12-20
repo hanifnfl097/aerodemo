@@ -1,0 +1,37 @@
+# Solver worker. The HTTP server exists only for actuator health (ADR 0002).
+spring:
+  application:
+    name: roster-solver
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # Both processes may migrate; Flyway serialises them with a PostgreSQL advisory lock, so
+    # start order between api and solver does not matter.
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: 8081
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState, db
+  info:
+    env:
+      enabled: false

@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: ${ROSTER_DB_URL:jdbc:postgresql://localhost:5433/roster}
+    username: ${ROSTER_DB_USER:roster}
+    password: ${ROSTER_DB_PASSWORD:roster}
