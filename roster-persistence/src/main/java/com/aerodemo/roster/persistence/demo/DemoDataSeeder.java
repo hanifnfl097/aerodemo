@@ -15,6 +15,13 @@ import com.aerodemo.roster.persistence.reference.AircraftType;
 import com.aerodemo.roster.persistence.reference.AircraftTypeRepository;
 import com.aerodemo.roster.persistence.reference.Airport;
 import com.aerodemo.roster.persistence.reference.AirportRepository;
+import com.aerodemo.roster.persistence.roster.Flight;
+import com.aerodemo.roster.persistence.roster.FlightRepository;
+import com.aerodemo.roster.persistence.roster.FlightStatus;
+import com.aerodemo.roster.persistence.roster.RosterPairing;
+import com.aerodemo.roster.persistence.roster.RosterPairingRepository;
+import com.aerodemo.roster.persistence.roster.RosterPeriod;
+import com.aerodemo.roster.persistence.roster.RosterPeriodRepository;
 import com.aerodemo.roster.persistence.user.UserAccount;
 import com.aerodemo.roster.persistence.user.UserAccountRepository;
 import com.aerodemo.roster.persistence.user.UserRole;
@@ -31,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -38,8 +46,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Deterministic, fully fictional demo data (PRD 19), stage 1: airports, aircraft type, crew,
- * qualifications, credentials, absences and accounts. Rosters arrive in M2 and M3.
+ * Deterministic, fully fictional demo data (PRD 19). Stage 1 (M1): airports, aircraft type, crew,
+ * qualifications, credentials, absences and accounts. Stage 2 (M2): period 2027-01 with 59 pairings
+ * and their flights. Initial assignments arrive in M3.
  *
  * <p>All randomness comes from {@code new Random(RANDOM_SEED)} consumed in a fixed order, so two
  * runs produce identical business data. Airport codes are public facts; every name, licence number
@@ -131,6 +140,9 @@ public class DemoDataSeeder {
   private final CrewCredentialRepository credentials;
   private final CrewAbsenceRepository absences;
   private final UserAccountRepository users;
+  private final RosterPeriodRepository periods;
+  private final FlightRepository flights;
+  private final RosterPairingRepository pairings;
   private final PasswordHasher passwordHasher;
   private final DemoDataProperties properties;
 
@@ -142,6 +154,9 @@ public class DemoDataSeeder {
       CrewCredentialRepository credentials,
       CrewAbsenceRepository absences,
       UserAccountRepository users,
+      RosterPeriodRepository periods,
+      FlightRepository flights,
+      RosterPairingRepository pairings,
       PasswordHasher passwordHasher,
       DemoDataProperties properties) {
     this.airports = airports;
@@ -151,6 +166,9 @@ public class DemoDataSeeder {
     this.credentials = credentials;
     this.absences = absences;
     this.users = users;
+    this.periods = periods;
+    this.flights = flights;
+    this.pairings = pairings;
     this.passwordHasher = passwordHasher;
     this.properties = properties;
   }
@@ -183,12 +201,48 @@ public class DemoDataSeeder {
     seedCredentials(random, crew);
     seedAbsences(random, crew);
     seedUsers(crew, password);
+    int pairingCount = seedRoster(random, airportByIata, a320);
 
     log.info(
-        "Demo data seeded: {} airports, {} crew, {} accounts",
+        "Demo data seeded: {} airports, {} crew, {} accounts, {} pairings",
         airportByIata.size(),
         crew.size(),
-        USERS);
+        USERS,
+        pairingCount);
+  }
+
+  /**
+   * Stage 2 (M2): period 2027-01 in DRAFT with its flights and pairings, without assignments.
+   * Initial assignments arrive in M3 because PRD 19 creates them through the rule engine.
+   */
+  private int seedRoster(Random random, Map<String, Airport> airportByIata, AircraftType a320) {
+    RosterPeriod period = periods.save(new RosterPeriod(PERIOD_NAME, PERIOD_START, PERIOD_END));
+    UUID base = airportByIata.get(BASE_IATA).getId();
+    int flightNumber = FIRST_FLIGHT_NUMBER;
+    List<DemoRosterPlan.PairingPlan> plans = DemoRosterPlan.build(random);
+    for (DemoRosterPlan.PairingPlan plan : plans) {
+      RosterPairing pairing = new RosterPairing(period.getId(), plan.code(), base, a320.getId());
+      int legNo = 1;
+      for (DemoRosterPlan.LegPlan leg : plan.legs()) {
+        Flight flight =
+            flights.save(
+                new Flight(
+                    period.getId(),
+                    "AD" + flightNumber++,
+                    airportByIata.get(leg.origin()).getId(),
+                    airportByIata.get(leg.destination()).getId(),
+                    leg.departure().atZone(SEED_ZONE).toInstant(),
+                    leg.arrival().atZone(SEED_ZONE).toInstant(),
+                    a320.getId(),
+                    FlightStatus.SCHEDULED));
+        pairing.addLeg(flight.getId(), leg.dutyNo(), legNo++);
+      }
+      pairing.setSpan(
+          plan.legs().getFirst().departure().atZone(SEED_ZONE).toInstant(),
+          plan.legs().getLast().arrival().atZone(SEED_ZONE).toInstant());
+      pairings.save(pairing);
+    }
+    return plans.size();
   }
 
   private Map<String, Airport> seedAirports() {

@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, dan 23 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -56,6 +56,55 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - Seed: `valid_from` kredensial = `valid_until` dikurangi 1 tahun. Nama kru dirangkai dari daftar nama depan dan belakang umum Indonesia secara acak dengan seed tetap.
     - Daftar memakai paging bila jumlah datanya bisa tumbuh: users, airports, aircraft-types, crew-members. Sub-sumber kru (kualifikasi, kredensial, absensi) dikembalikan sebagai array.
     - Pengurutan hanya pada satu kolom dari daftar putih per endpoint. Urutan selalu ditambah `id` sebagai pemecah seri.
+
+### Tambahan M2
+
+19. **Action audit untuk data referensi**, yang tidak ada di PRD 15.2:
+    - `AIRPORT_CREATED` dan `AIRPORT_UPDATED`, dengan entity_type `AIRPORT`;
+    - `AIRCRAFT_TYPE_CREATED`, `AIRCRAFT_TYPE_UPDATED`, dan `COMPLEMENTS_REPLACED`, dengan entity_type `AIRCRAFT_TYPE`.
+    
+    Alasan: PRD 15.2 mewajibkan audit untuk semua operasi tulis yang berhasil, tetapi tabelnya tidak punya action untuk data referensi. Disetujui pemilik proyek pada 2026-12-21.
+20. **Aturan audit login dan sesi:**
+    - `LOGIN_FAILED` hanya diaudit untuk username yang terdaftar. `entity_id` berisi id akun itu, `actor_user_id` kosong, `actor_username` berisi username yang dicoba, dan `after` berisi alasannya: `BAD_PASSWORD`, `LOCKED`, atau `DISABLED`. Username tak dikenal hanya ditulis ke log, karena `entity_id` wajib diisi. Disetujui pemilik proyek.
+    - `LOGIN_SUCCEEDED` memakai akun itu sebagai aktor sekaligus entitas.
+    - `REFRESH_TOKEN_REUSED` tidak punya aktor dan berisi jumlah token yang dicabut.
+    - Logout tidak diaudit, karena tidak ada action untuknya di PRD 15.2.
+21. **Entitas audit untuk data turunan kru.** Audit untuk kualifikasi, kredensial, dan absensi memakai entity_type `CREW_MEMBER` dengan `entity_id` = id kru, sesuai kolom entity_type di PRD 15.2. `before` dan `after` berisi DTO sub-sumbernya.
+22. **Kode galat `PAYLOAD_TOO_LARGE` (413)** untuk body lebih dari `roster.http.max-request-body` (1 MB, PRD 21.2). Disetujui pemilik proyek pada 2026-12-21.
+23. **Durasi blok seed** (fiktif, di `DemoDataConstants`):
+
+    | Rute | Durasi |
+    | --- | --- |
+    | CGK–SUB | 1 jam 30 menit |
+    | CGK–JOG | 1 jam 15 menit |
+    | CGK–PLM | 1 jam 5 menit |
+    | CGK–PDG | 1 jam 55 menit |
+    | CGK–DPS | 2 jam |
+    | CGK–BPN | 2 jam 15 menit |
+    | CGK–UPG | 2 jam 30 menit |
+    | CGK–KNO | 2 jam 45 menit |
+
+    Turnaround di outstation 45 menit. Disetujui pemilik proyek.
+24. **`DutyCalculator` dimajukan dari M3 ke M2**, karena `GET /pairings/{id}` sudah harus menampilkan duty dengan `report` dan `release` untuk kokpit dan kabin (PRD 13.4).
+25. **Aturan 7.4 nomor 6 (perubahan pairing hanya pada periode `DRAFT`) dijawab `PERIOD_NOT_EDITABLE` (409), bukan `PAIRING_INVALID`.** Ini sesuai galat yang disebut PRD 13.4 untuk `POST /pairings`.
+26. **Penghapusan yang terhalang dijawab `VALIDATION_FAILED` (400):** `DELETE /flights/{id}` pada penerbangan yang sudah masuk pairing, dan `DELETE /pairings/{id}` pada pairing yang masih punya penugasan. PRD 12 tidak punya kode khusus untuk ini. Pertanyaan terbuka untuk pemilik proyek.
+27. **`PUT /flights/{id}` dengan penghitungan ulang span dikerjakan di M2.** Prompt M4 butir 4 menyebutnya lagi; rencana M2 yang disetujui sudah memasukkannya.
+    - Audit untuk operasi ini hanya satu baris, `FLIGHT_UPDATED`. Perubahan span pairing dan penugasan adalah efek sampingnya dan tidak diaudit terpisah, supaya tetap satu baris audit per endpoint tulis.
+    - Pelanggaran aturan pairing atau tumpang tindih kru akibat perubahan itu dijawab `PAIRING_INVALID`.
+28. **Penundaan ke milestone berikutnya:**
+    - `POSITION_MISMATCH` dan aturan R13 lainnya baru diperiksa RuleEngine di M3. Di M2, penugasan hanya memeriksa posisi dan slot terhadap komplemen (prompt M2 butir 3).
+    - Notifikasi `ASSIGNMENT_CHANGED` ditulis di milestone notifikasi.
+    - Penugasan awal seed ditulis di M3, karena PRD 19 meminta penugasan itu lolos RuleEngine.
+    - Entity JPA untuk tabel solver, cuti, tukar jadwal, dan notifikasi ditulis di milestone yang memakainya.
+29. **Rincian M2 yang tidak disebut PRD:**
+    - Kru hanya melihat periode `PUBLISHED` beserta pairing-nya, dibaca secara harfiah dari PRD 13.4. Matriks PRD 14 menulis "milik sendiri"; pembatasan per kru menunggu jawaban pemilik proyek.
+    - Filter `from`/`to` pada pairing dan penugasan memilih rentang yang beririsan dengan `[from, to)`. Pada penerbangan, filter itu dikenakan pada jam berangkat.
+    - `GET /pairings/{id}/candidates` di M2 mendaftar semua kru aktif berposisi itu yang belum ada di pairing, diurutkan menurut `employeeNo`, semuanya `eligible=true`. Bila posisi itu sudah penuh, daftarnya kosong.
+    - `GET /audit-events` selalu terbaru dulu; parameter `sort` ditolak. `before` dan `after` hanya ada di detail `GET /audit-events/{id}`.
+    - Mengganti leg pairing menaikkan versinya tepat satu, meskipun hanya leg yang berubah (Hibernate tidak menganggap koleksi invers sebagai perubahan baris induk).
+    - `request_id` audit dipotong menjadi 40 karakter sesuai kolomnya. Header `X-Request-Id` boleh sampai 64 karakter.
+    - Dua `PUT` bersamaan dengan `If-Match` yang sama: yang kalah dijawab `VERSION_CONFLICT` tanpa `currentVersion`. Hibernate melaporkan UPDATE berversi yang tidak mengenai baris sebagai "no natively generated values", karena `updated_at` dibaca balik lewat RETURNING. Handler galat menerjemahkannya ke 409. Celah ini sudah ada sejak M1.
+    - Kunci `Idempotency-Key` yang lebih dari 80 karakter dijawab `VALIDATION_FAILED`. Hash permintaan = SHA-256 dari metode, jalur, dan body yang sudah di-parse menjadi DTO, sehingga spasi dan urutan kunci JSON tidak berpengaruh.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

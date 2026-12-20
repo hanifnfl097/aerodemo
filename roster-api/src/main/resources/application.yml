@@ -10,6 +10,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -46,6 +52,19 @@ roster:
     enabled: false
     seed-on-startup: false
     password: ${ROSTER_DEMO_PASSWORD:}
+  # PRD 10: duty boundaries. Values are not verified against regulation text (PRD 25).
+  duty:
+    report-offset-cockpit: PT60M
+    report-offset-cabin: PT75M
+    release-offset: PT30M
+  # PRD 7.4 leg gaps; min-layover-gap replaces the 10 hours written in the PRD text (ADR 0002).
+  pairing:
+    min-turnaround: PT30M
+    min-layover-gap: PT10H
+  idempotency:
+    ttl: PT24H
+  http:
+    max-request-body: 1MB
 
 springdoc:
   api-docs:

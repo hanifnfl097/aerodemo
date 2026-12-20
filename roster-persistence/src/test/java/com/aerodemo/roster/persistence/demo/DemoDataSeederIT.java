@@ -1,22 +1,34 @@
 package com.aerodemo.roster.persistence.demo;
 
+import static com.aerodemo.roster.persistence.demo.DemoDataConstants.PERIOD_END;
+import static com.aerodemo.roster.persistence.demo.DemoDataConstants.PERIOD_START;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aerodemo.roster.rules.PairingLegRules;
 import com.aerodemo.roster.testsupport.DatabaseCleaner;
 import com.aerodemo.roster.testsupport.persistence.PersistenceIntegrationTest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** PRD 19, stage 1: the demo seed is complete, deterministic and holds scenarios T3 to T5. */
+/**
+ * PRD 19, stages 1 and 2: the demo seed is complete, deterministic, holds the crew data of T3 to T5
+ * and the 59 pairings of period 2027-01 including the 23 golden-scenario pairings.
+ */
 @PersistenceIntegrationTest
 class DemoDataSeederIT {
 
@@ -56,7 +68,30 @@ class DemoDataSeederIT {
           select u.username, u.role, c.employee_no, u.enabled
           from users u left join crew_members c on c.id = u.crew_member_id
           order by u.username
+          """,
+          "select name, start_date, end_date, status from roster_periods order by name",
+          """
+          select f.flight_no, o.iata_code, d.iata_code, f.sched_departure, f.sched_arrival,
+                 t.code, f.status
+          from flights f
+          join airports o on o.id = f.origin_id
+          join airports d on d.id = f.destination_id
+          join aircraft_types t on t.id = f.aircraft_type_id
+          order by f.flight_no
+          """,
+          """
+          select p.code, b.iata_code, p.span_start, p.span_end, p.status, l.leg_no, l.duty_no,
+                 f.flight_no
+          from pairings p
+          join airports b on b.id = p.base_airport_id
+          join pairing_legs l on l.pairing_id = p.id
+          join flights f on f.id = l.flight_id
+          order by p.code, l.leg_no
           """);
+
+  /** The two limits of PRD 7.4 at their documented defaults. */
+  private static final PairingLegRules.Limits PRD_LIMITS =
+      new PairingLegRules.Limits(Duration.ofMinutes(30), Duration.ofHours(10));
 
   @Autowired DemoDataSeeder seeder;
   @Autowired JdbcTemplate jdbc;
@@ -79,6 +114,215 @@ class DemoDataSeederIT {
     assertThat(count("crew_credentials")).isEqualTo(DemoDataConstants.CREDENTIALS);
     assertThat(count("crew_absences")).isEqualTo(DemoDataConstants.ABSENCES);
     assertThat(count("users")).isEqualTo(DemoDataConstants.USERS);
+    assertThat(count("roster_periods")).isEqualTo(DemoDataConstants.PERIODS);
+    assertThat(count("pairings")).isEqualTo(DemoDataConstants.PAIRINGS).isEqualTo(59);
+    assertThat(count("flights")).isEqualTo(DemoDataConstants.FLIGHTS);
+    assertThat(count("pairing_legs")).isEqualTo(DemoDataConstants.FLIGHTS);
+    assertThat(count("assignments")).isZero();
+  }
+
+  @Test
+  void periodIsJanuary2027InDraft() {
+    seeder.seed();
+
+    assertThat(jdbc.queryForMap("select name, start_date, end_date, status from roster_periods"))
+        .containsEntry("name", DemoDataConstants.PERIOD_NAME)
+        .containsEntry("start_date", java.sql.Date.valueOf(DemoDataConstants.PERIOD_START))
+        .containsEntry("end_date", java.sql.Date.valueOf(DemoDataConstants.PERIOD_END))
+        .containsEntry("status", "DRAFT");
+  }
+
+  @Test
+  void regularPairingsFollowTheDocumentedMix() {
+    seeder.seed();
+
+    Map<String, Object> mix =
+        jdbc.queryForMap(
+            """
+            select
+              count(*) filter (where legs = 2 and duties = 1) as day_trips,
+              count(*) filter (where legs = 2 and duties = 2) as overnights,
+              count(*) filter (where legs = 4 and duties = 3) as three_days
+            from (
+              select p.id, count(*) as legs, count(distinct l.duty_no) as duties
+              from pairings p join pairing_legs l on l.pairing_id = p.id
+              where p.code not like 'P2701-T%'
+              group by p.id) x
+            """);
+    assertThat(mix)
+        .containsEntry("day_trips", (long) DemoDataConstants.DAY_TRIP_PAIRINGS)
+        .containsEntry("overnights", (long) DemoDataConstants.OVERNIGHT_PAIRINGS)
+        .containsEntry("three_days", (long) DemoDataConstants.THREE_DAY_PAIRINGS);
+  }
+
+  @Test
+  void regularLegsDepartBetweenFiveAndTwentyWibAndStayInsideThePeriod() {
+    seeder.seed();
+
+    List<Map<String, Object>> legs =
+        jdbc.queryForList(
+            """
+            select f.sched_departure, f.sched_arrival, p.code
+            from flights f
+            join pairing_legs l on l.flight_id = f.id
+            join pairings p on p.id = l.pairing_id
+            """);
+    for (Map<String, Object> leg : legs) {
+      ZonedDateTime departure = wib(leg.get("sched_departure"));
+      ZonedDateTime arrival = wib(leg.get("sched_arrival"));
+      assertThat(departure.toLocalDate()).isBetween(PERIOD_START, PERIOD_END);
+      assertThat(arrival.toLocalDate()).isBetween(PERIOD_START, PERIOD_END);
+      if (!leg.get("code").toString().startsWith("P2701-T")) {
+        assertThat(departure.toLocalTime())
+            .isBetween(
+                DemoDataConstants.EARLIEST_REGULAR_DEPARTURE,
+                DemoDataConstants.LATEST_REGULAR_DEPARTURE);
+      }
+    }
+  }
+
+  /** Every seeded pairing satisfies the leg rules of PRD 7.4 at their default limits. */
+  @Test
+  void everyPairingPassesTheLegRules() {
+    seeder.seed();
+
+    Map<String, List<PairingLegRules.LegDraft>> legsByCode = new java.util.TreeMap<>();
+    Map<String, UUID> typeByCode = new java.util.HashMap<>();
+    jdbc.query(
+        """
+        select p.code, p.aircraft_type_id as pairing_type, l.leg_no, l.duty_no,
+               o.iata_code as origin, d.iata_code as destination, f.aircraft_type_id,
+               f.sched_departure, f.sched_arrival
+        from pairings p
+        join pairing_legs l on l.pairing_id = p.id
+        join flights f on f.id = l.flight_id
+        join airports o on o.id = f.origin_id
+        join airports d on d.id = f.destination_id
+        """,
+        rs -> {
+          String code = rs.getString("code");
+          typeByCode.put(code, rs.getObject("pairing_type", UUID.class));
+          legsByCode
+              .computeIfAbsent(code, c -> new java.util.ArrayList<>())
+              .add(
+                  new PairingLegRules.LegDraft(
+                      rs.getInt("leg_no"),
+                      rs.getInt("duty_no"),
+                      rs.getString("origin"),
+                      rs.getString("destination"),
+                      rs.getObject("aircraft_type_id", UUID.class),
+                      rs.getObject("sched_departure", OffsetDateTime.class).toInstant(),
+                      rs.getObject("sched_arrival", OffsetDateTime.class).toInstant()));
+        });
+
+    assertThat(legsByCode).hasSize(DemoDataConstants.PAIRINGS);
+    legsByCode.forEach(
+        (code, legs) ->
+            assertThat(
+                    PairingLegRules.check(
+                        DemoDataConstants.BASE_IATA, typeByCode.get(code), legs, PRD_LIMITS))
+                .as(code)
+                .isEmpty());
+  }
+
+  @Test
+  void pairingSpanCopiesFirstDepartureAndLastArrival() {
+    seeder.seed();
+
+    Integer mismatches =
+        jdbc.queryForObject(
+            """
+            select count(*) from pairings p
+            where p.span_start <> (select min(f.sched_departure) from pairing_legs l
+                                   join flights f on f.id = l.flight_id where l.pairing_id = p.id)
+               or p.span_end <> (select max(f.sched_arrival) from pairing_legs l
+                                 join flights f on f.id = l.flight_id where l.pairing_id = p.id)
+            """,
+            Integer.class);
+    assertThat(mismatches).isZero();
+  }
+
+  @Test
+  void scenarioPairingsMatchTheGoldenTable() {
+    seeder.seed();
+
+    assertThat(
+            jdbc.queryForList(
+                "select code from pairings where code like 'P2701-T%' order by code", String.class))
+        .containsExactlyElementsOf(
+            DemoDataConstants.SCENARIO_PAIRING_CODES.stream().sorted().toList());
+
+    // T1: five 5h30 round trips 4-8 Jan leaving 07:00 (cockpit report 06:00); T1-6 4h on 9 Jan.
+    for (int i = 1; i <= 5; i++) {
+      assertThat(flightMinutes("P2701-T1-" + i)).isEqualTo(330);
+      assertThat(span("P2701-T1-" + i).getFirst())
+          .isEqualTo(LocalDateTime.of(2027, 1, 3 + i, 7, 0));
+    }
+    assertThat(flightMinutes("P2701-T1-6")).isEqualTo(240);
+    // T2: A arrives 21:30 (release 22:00); B 07:30-16:30 (report 06:15, release 17:00);
+    // C departs 03:15 (cabin report 02:00).
+    assertThat(span("P2701-T2-A").getLast()).isEqualTo(LocalDateTime.of(2027, 1, 6, 21, 30));
+    assertThat(span("P2701-T2-B"))
+        .containsExactly(LocalDateTime.of(2027, 1, 7, 7, 30), LocalDateTime.of(2027, 1, 7, 16, 30));
+    assertThat(span("P2701-T2-C").getFirst()).isEqualTo(LocalDateTime.of(2027, 1, 8, 3, 15));
+    // T3: A ends 12 Jan, B ends 22 Jan.
+    assertThat(span("P2701-T3-A").getLast().toLocalDate()).isEqualTo(LocalDate.of(2027, 1, 12));
+    assertThat(span("P2701-T3-B").getLast().toLocalDate()).isEqualTo(LocalDate.of(2027, 1, 22));
+    // T4 on 13 Jan, T5 on 6 Jan.
+    assertThat(span("P2701-T4-1").getFirst().toLocalDate()).isEqualTo(LocalDate.of(2027, 1, 13));
+    assertThat(span("P2701-T5-1").getFirst().toLocalDate()).isEqualTo(LocalDate.of(2027, 1, 6));
+    // T6: A 08:00-12:00 and B 10:00-14:00 on 15 Jan.
+    assertThat(span("P2701-T6-A"))
+        .containsExactly(LocalDateTime.of(2027, 1, 15, 8, 0), LocalDateTime.of(2027, 1, 15, 12, 0));
+    assertThat(span("P2701-T6-B"))
+        .containsExactly(
+            LocalDateTime.of(2027, 1, 15, 10, 0), LocalDateTime.of(2027, 1, 15, 14, 0));
+    // T7: four 2-hour legs in one duty, 05:00 to 18:15 on 18 Jan.
+    assertThat(span("P2701-T7-1"))
+        .containsExactly(
+            LocalDateTime.of(2027, 1, 18, 5, 0), LocalDateTime.of(2027, 1, 18, 18, 15));
+    assertThat(flightMinutes("P2701-T7-1")).isEqualTo(480);
+    assertThat(
+            jdbc.queryForObject(
+                """
+                select count(*) from pairing_legs l join pairings p on p.id = l.pairing_id
+                where p.code = 'P2701-T7-1' and l.duty_no = 1
+                """,
+                Integer.class))
+        .isEqualTo(4);
+    // T8: seven round trips 1-7 Jan, 08:15-14:30 (cabin report 07:00, release 15:00).
+    for (int day = 1; day <= 7; day++) {
+      assertThat(span("P2701-T8-" + day))
+          .containsExactly(
+              LocalDateTime.of(2027, 1, day, 8, 15), LocalDateTime.of(2027, 1, day, 14, 30));
+    }
+  }
+
+  private List<LocalDateTime> span(String code) {
+    Map<String, Object> row =
+        jdbc.queryForMap("select span_start, span_end from pairings where code = ?", code);
+    return List.of(
+        wib(row.get("span_start")).toLocalDateTime(), wib(row.get("span_end")).toLocalDateTime());
+  }
+
+  private long flightMinutes(String code) {
+    return jdbc.queryForObject(
+            """
+        select sum(extract(epoch from f.sched_arrival - f.sched_departure)) / 60
+        from pairings p join pairing_legs l on l.pairing_id = p.id
+        join flights f on f.id = l.flight_id where p.code = ?
+        """,
+            Number.class,
+            code)
+        .longValue();
+  }
+
+  private static ZonedDateTime wib(Object timestamp) {
+    Instant instant =
+        timestamp instanceof OffsetDateTime odt
+            ? odt.toInstant()
+            : ((java.sql.Timestamp) timestamp).toInstant();
+    return instant.atZone(DemoDataConstants.SEED_ZONE);
   }
 
   @Test

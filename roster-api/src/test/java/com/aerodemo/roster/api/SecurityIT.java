@@ -168,7 +168,58 @@ class SecurityIT extends AbstractApiIT {
         Arguments.of(CREW, "POST", "/api/v1/crew-members/" + any + "/credentials"),
         // Tambah dan hapus absensi manual: ADMIN and SCHEDULER
         Arguments.of(CREW, "POST", "/api/v1/crew-members/" + any + "/absences"),
-        Arguments.of(CREW, "DELETE", "/api/v1/crew-members/" + any + "/absences/" + any));
+        Arguments.of(CREW, "DELETE", "/api/v1/crew-members/" + any + "/absences/" + any),
+        // Buat dan ubah periode, penerbangan, pairing: ADMIN and SCHEDULER
+        Arguments.of(CREW, "POST", "/api/v1/roster-periods"),
+        Arguments.of(CREW, "GET", "/api/v1/flights"),
+        Arguments.of(CREW, "GET", "/api/v1/flights/" + any),
+        Arguments.of(CREW, "POST", "/api/v1/flights"),
+        Arguments.of(CREW, "PUT", "/api/v1/flights/" + any),
+        Arguments.of(CREW, "DELETE", "/api/v1/flights/" + any),
+        Arguments.of(CREW, "POST", "/api/v1/pairings"),
+        Arguments.of(CREW, "PUT", "/api/v1/pairings/" + any + "/legs"),
+        Arguments.of(CREW, "DELETE", "/api/v1/pairings/" + any),
+        // Penugasan, validasi dry-run, kandidat: SCHEDULER only
+        Arguments.of(ADMIN, "GET", "/api/v1/pairings/" + any + "/candidates?position=CAPTAIN"),
+        Arguments.of(CREW, "GET", "/api/v1/pairings/" + any + "/candidates?position=CAPTAIN"),
+        Arguments.of(CREW, "GET", "/api/v1/assignments"),
+        Arguments.of(ADMIN, "POST", "/api/v1/assignments"),
+        Arguments.of(CREW, "POST", "/api/v1/assignments"),
+        Arguments.of(ADMIN, "POST", "/api/v1/assignments/validate"),
+        Arguments.of(CREW, "POST", "/api/v1/assignments/validate"),
+        Arguments.of(ADMIN, "PUT", "/api/v1/assignments/" + any),
+        Arguments.of(ADMIN, "DELETE", "/api/v1/assignments/" + any),
+        // Baca audit: ADMIN and SCHEDULER
+        Arguments.of(CREW, "GET", "/api/v1/audit-events"),
+        Arguments.of(CREW, "GET", "/api/v1/audit-events/" + any));
+  }
+
+  /** Item 4 for rosters: crew see only PUBLISHED periods and their pairings. */
+  @Test
+  void crewSeesOnlyPublishedPeriodsAndPairings() throws Exception {
+    UUID period = periodId();
+    UUID pairing = pairingId("P2701-T1-1");
+    mockMvc
+        .perform(as(CREW, get("/api/v1/roster-periods")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+    mockMvc
+        .perform(as(CREW, get("/api/v1/roster-periods/" + period)))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(as(CREW, get("/api/v1/pairings")))
+        .andExpect(jsonPath("$.page.totalElements").value(0));
+    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + pairing))).andExpect(status().isNotFound());
+
+    setPeriodStatus("PUBLISHED");
+    mockMvc
+        .perform(as(CREW, get("/api/v1/roster-periods")))
+        .andExpect(jsonPath("$.page.totalElements").value(1));
+    mockMvc.perform(as(CREW, get("/api/v1/roster-periods/" + period))).andExpect(status().isOk());
+    mockMvc
+        .perform(as(CREW, get("/api/v1/pairings")))
+        .andExpect(jsonPath("$.page.totalElements").value(59));
+    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + pairing))).andExpect(status().isOk());
   }
 
   @ParameterizedTest(name = "{0} {1} {2}")
