@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3 dan 8 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -29,6 +29,33 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
 8. **Tes properti memakai jetCheck 0.3.0, bukan jqwik** (PRD bagian 4 dan 20).
    - Alasan: sejak jqwik 1.10.1, library itu mencetak permintaan agar agent AI tidak memakainya. Pemilik proyek memutuskan menggantinya pada 2026-12-20. Perbandingan kandidat ada di ADR 0001.
    - Konsekuensi: "Properti jqwik 1 sampai 6" di PRD 20 dan DoD M3 dibaca sebagai properti yang sama, ditulis dengan jetCheck. Seed tetap dicatat di log sesuai PRD 20.
+
+### Tambahan M1
+
+9. **Kolom `version` dan `updated_at` juga ada di `airports`, `aircraft_types`, `crew_qualifications`, `crew_credentials`, dan `crew_absences`.** Di PRD 7, tabel-tabel ini tidak bertanda (V).
+   - Alasan: PRD 12 mewajibkan `If-Match` pada semua PUT, PATCH, dan DELETE. Tanpa kolom versi, endpoint 13.2 dan 13.3 tidak bisa memenuhinya. Diputuskan pemilik proyek pada 2026-12-20.
+   - `PUT /aircraft-types/{id}/complements` memakai versi tipe pesawat, yang naik setiap kali komplemen diganti.
+10. **Tiga kode galat tambahan untuk galat tingkat framework:** `METHOD_NOT_ALLOWED` (405), `NOT_ACCEPTABLE` (406), dan `UNSUPPORTED_MEDIA_TYPE` (415).
+    - Alasan: PRD 12 tidak punya kode untuk ketiga status HTTP ini. Memetakannya ke `MALFORMED_REQUEST` (400) akan memberi status HTTP yang salah.
+11. **Paket fitur `user` dan `reference` ditambahkan di `roster-api`.** Daftar paket PRD 4 tidak menyediakan tempat untuk pengguna dan data referensi.
+12. **Audit ditunda ke M2.** Tabel `audit_events` baru dibuat di V9. Di M1, kejadian keamanan dan perubahan data hanya ditulis ke log, misalnya `LOGIN_FAILED`, `REFRESH_TOKEN_REUSED`, dan `USER_CREATED`. Log merujuk kru lewat nomor pegawai, tanpa nama.
+13. **`updated_at` diisi database (`@CurrentTimestamp(source = DB)`), bukan dari bean `Clock`.**
+    - Alasan: kolom ini hanya penanda teknis. Semua logika yang bergantung waktu tetap memakai `Clock`, dan aturan ArchUnit soal jam sistem tetap berlaku untuk kode Java.
+14. **Rahasia JWT minimal 32 byte di semua profil**, tidak hanya di `demo`/`prod` seperti PRD 14 dan 21.3.
+    - Alasan: HS256 butuh kunci 256 bit, dan Nimbus menolak kunci yang lebih pendek. Profil `local` dan `test` memakai nilai dummy panjang yang jelas bertanda dev-only.
+15. **`@PreAuthorize` dievaluasi juga sebelum argumen di-bind** (`PreAuthorizeInterceptor`), lalu sekali lagi oleh method security.
+    - Alasan: Spring MVC memvalidasi body sebelum method security berjalan. Tanpa interceptor, peran yang tidak berhak dengan body tidak valid akan mendapat 400, bukan 403 (PRD 14 butir 3).
+16. **Pembatasan laju tidak berlaku untuk `/actuator/**`**, supaya klien yang sibuk tidak membuat healthcheck kontainer gagal.
+17. **`Cache-Control: no-store` dipasang pada semua respons**, tidak hanya `/auth/**`. Ini bawaan Spring Security, dan lebih ketat dari PRD 21.2.
+18. **Rincian yang tidak disebut PRD 13 dan 19**, diisi sebagai berikut:
+    - `POST /aircraft-types` hanya menerima `code` dan `name`. Komplemen diisi lewat endpoint `complements`.
+    - `PATCH /users/{id}`: kolom yang tidak dikirim tidak berubah. Bila peran menjadi non-CREW, tautan kru dihapus. Mengganti kata sandi atau menonaktifkan akun mencabut semua refresh token pengguna itu.
+    - `POST /auth/logout` dengan token milik orang lain atau token tak dikenal tetap dijawab 204, tanpa mencabut apa pun.
+    - `UserResponse` memuat `lockedUntil`, agar admin bisa melihat akun yang terkunci.
+    - `daysUntilExpiry` bernilai negatif bila kredensial sudah lewat.
+    - Seed: `valid_from` kredensial = `valid_until` dikurangi 1 tahun. Nama kru dirangkai dari daftar nama depan dan belakang umum Indonesia secara acak dengan seed tetap.
+    - Daftar memakai paging bila jumlah datanya bisa tumbuh: users, airports, aircraft-types, crew-members. Sub-sumber kru (kualifikasi, kredensial, absensi) dikembalikan sebagai array.
+    - Pengurutan hanya pada satu kolom dari daftar putih per endpoint. Urutan selalu ditambah `id` sebagai pemecah seri.
 
 ## Keputusan pendukung (bukan penyimpangan)
 
