@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# Build context: repository root (see docker/compose.yaml).
+# Runtime base is glibc-based Ubuntu (not Alpine): OR-Tools native libraries need glibc (PRD 17.1).
+
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /workspace
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+COPY roster-rules/ roster-rules/
+COPY roster-persistence/ roster-persistence/
+COPY roster-solver/ roster-solver/
+COPY roster-api/pom.xml roster-api/
+RUN --mount=type=cache,target=/root/.m2 \
+    chmod +x mvnw && ./mvnw -B -DskipTests -pl roster-solver -am package
+
+FROM eclipse-temurin:21-jre
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
+    && useradd --system --gid app --no-create-home app
+WORKDIR /app
+COPY --from=build /workspace/roster-solver/target/roster-solver-*.jar app.jar
+USER app
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+# Actuator only; not published by compose.
+EXPOSE 8081
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD curl -fsS http://localhost:8081/actuator/health/readiness || exit 1
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

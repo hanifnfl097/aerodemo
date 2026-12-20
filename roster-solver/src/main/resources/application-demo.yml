@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${ROSTER_DB_URL}
+    username: ${ROSTER_DB_USER}
+    password: ${ROSTER_DB_PASSWORD}
+
+logging:
+  structured:
+    format:
+      console: ecs
