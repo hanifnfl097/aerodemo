@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, dan 23 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -87,7 +87,7 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     Turnaround di outstation 45 menit. Disetujui pemilik proyek.
 24. **`DutyCalculator` dimajukan dari M3 ke M2**, karena `GET /pairings/{id}` sudah harus menampilkan duty dengan `report` dan `release` untuk kokpit dan kabin (PRD 13.4).
 25. **Aturan 7.4 nomor 6 (perubahan pairing hanya pada periode `DRAFT`) dijawab `PERIOD_NOT_EDITABLE` (409), bukan `PAIRING_INVALID`.** Ini sesuai galat yang disebut PRD 13.4 untuk `POST /pairings`.
-26. **Penghapusan yang terhalang dijawab `VALIDATION_FAILED` (400):** `DELETE /flights/{id}` pada penerbangan yang sudah masuk pairing, dan `DELETE /pairings/{id}` pada pairing yang masih punya penugasan. PRD 12 tidak punya kode khusus untuk ini. Pertanyaan terbuka untuk pemilik proyek.
+26. **Penghapusan yang terhalang dijawab `VALIDATION_FAILED` (400):** `DELETE /flights/{id}` pada penerbangan yang sudah masuk pairing, dan `DELETE /pairings/{id}` pada pairing yang masih punya penugasan. PRD 12 tidak punya kode khusus untuk ini. Disetujui pemilik proyek pada 2026-12-21.
 27. **`PUT /flights/{id}` dengan penghitungan ulang span dikerjakan di M2.** Prompt M4 butir 4 menyebutnya lagi; rencana M2 yang disetujui sudah memasukkannya.
     - Audit untuk operasi ini hanya satu baris, `FLIGHT_UPDATED`. Perubahan span pairing dan penugasan adalah efek sampingnya dan tidak diaudit terpisah, supaya tetap satu baris audit per endpoint tulis.
     - Pelanggaran aturan pairing atau tumpang tindih kru akibat perubahan itu dijawab `PAIRING_INVALID`.
@@ -97,9 +97,9 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - Penugasan awal seed ditulis di M3, karena PRD 19 meminta penugasan itu lolos RuleEngine.
     - Entity JPA untuk tabel solver, cuti, tukar jadwal, dan notifikasi ditulis di milestone yang memakainya.
 29. **Rincian M2 yang tidak disebut PRD:**
-    - Kru hanya melihat periode `PUBLISHED` beserta pairing-nya, dibaca secara harfiah dari PRD 13.4. Matriks PRD 14 menulis "milik sendiri"; pembatasan per kru menunggu jawaban pemilik proyek.
+    - Kru hanya melihat periode `PUBLISHED`, dan di dalamnya hanya pairing yang ditugaskan kepadanya (matriks PRD 14, "milik sendiri"). Pairing lain dijawab 404. Diputuskan pemilik proyek pada 2026-12-21.
     - Filter `from`/`to` pada pairing dan penugasan memilih rentang yang beririsan dengan `[from, to)`. Pada penerbangan, filter itu dikenakan pada jam berangkat.
-    - `GET /pairings/{id}/candidates` di M2 mendaftar semua kru aktif berposisi itu yang belum ada di pairing, diurutkan menurut `employeeNo`, semuanya `eligible=true`. Bila posisi itu sudah penuh, daftarnya kosong.
+    - `GET /pairings/{id}/candidates` di M2 mendaftar semua kru aktif berposisi itu yang belum ada di pairing, diurutkan menurut `employeeNo`, semuanya `eligible=true`. Bila posisi itu sudah penuh, daftarnya kosong. Urutan menurut sisa batas jam ditambahkan di M3 (disetujui pemilik proyek pada 2026-12-21).
     - `GET /audit-events` selalu terbaru dulu; parameter `sort` ditolak. `before` dan `after` hanya ada di detail `GET /audit-events/{id}`.
     - Mengganti leg pairing menaikkan versinya tepat satu, meskipun hanya leg yang berubah (Hibernate tidak menganggap koleksi invers sebagai perubahan baris induk).
     - `request_id` audit dipotong menjadi 40 karakter sesuai kolomnya. Header `X-Request-Id` boleh sampai 64 karakter.

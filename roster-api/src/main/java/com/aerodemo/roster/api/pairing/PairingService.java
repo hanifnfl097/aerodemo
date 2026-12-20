@@ -157,7 +157,11 @@ public class PairingService {
                 published
                     .select(period.get("id"))
                     .where(cb.equal(period.get("status"), PeriodStatus.PUBLISHED));
-                return root.get("rosterPeriodId").in(published);
+                Subquery<UUID> own = query.subquery(UUID.class);
+                var assignment = own.from(Assignment.class);
+                own.select(assignment.get("pairingId"))
+                    .where(cb.equal(assignment.get("crewMemberId"), caller.crewMemberId()));
+                return cb.and(root.get("rosterPeriodId").in(published), root.get("id").in(own));
               });
     }
     if (periodId != null) {
@@ -208,7 +212,8 @@ public class PairingService {
     RosterPairing pairing = pairings.findById(id).orElseThrow(ApiException::notFound);
     if (caller.isCrew()) {
       RosterPeriod period = periods.findById(pairing.getRosterPeriodId()).orElseThrow();
-      if (period.getStatus() != PeriodStatus.PUBLISHED) {
+      if (period.getStatus() != PeriodStatus.PUBLISHED
+          || !assignments.existsByPairingIdAndCrewMemberId(id, caller.crewMemberId())) {
         throw ApiException.notFound();
       }
     }

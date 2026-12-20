@@ -7043,7 +7043,7 @@
     },
     "/api/v1/pairings" : {
       "get" : {
-        "description" : "from/to memilih pairing yang rentangnya beririsan dengan [from, to). unfilled=true: komplemen belum penuh. Kru hanya melihat pairing periode PUBLISHED. Urutan: spanStart, code.",
+        "description" : "from/to memilih pairing yang rentangnya beririsan dengan [from, to). unfilled=true: komplemen belum penuh. Kru hanya melihat pairing periode PUBLISHED yang ditugaskan kepadanya. Urutan: spanStart, code.",
         "operationId" : "list_2",
         "parameters" : [ {
           "in" : "query",

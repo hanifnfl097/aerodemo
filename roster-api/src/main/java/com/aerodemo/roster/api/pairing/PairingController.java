@@ -53,7 +53,7 @@ class PairingController {
       summary = "Daftar pairing",
       description =
           "from/to memilih pairing yang rentangnya beririsan dengan [from, to). unfilled=true:"
-              + " komplemen belum penuh. Kru hanya melihat pairing periode PUBLISHED. Urutan:"
+              + " komplemen belum penuh. Kru hanya melihat pairing periode PUBLISHED yang ditugaskan kepadanya. Urutan:"
               + " spanStart, code.")
   @ErrorResponses({ErrorCode.VALIDATION_FAILED, ErrorCode.MALFORMED_REQUEST})
   PageResponse<PairingResponse> list(

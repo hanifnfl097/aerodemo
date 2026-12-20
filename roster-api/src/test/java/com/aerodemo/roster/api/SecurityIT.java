@@ -196,9 +196,25 @@ class SecurityIT extends AbstractApiIT {
 
   /** Item 4 for rosters: crew see only PUBLISHED periods and their pairings. */
   @Test
-  void crewSeesOnlyPublishedPeriodsAndPairings() throws Exception {
+  void crewSeesOnlyPublishedPeriodsAndOwnPairings() throws Exception {
     UUID period = periodId();
-    UUID pairing = pairingId("P2701-T1-1");
+    UUID own = pairingId("P2701-T1-1");
+    UUID other = pairingId("P2701-T1-2");
+    mockMvc
+        .perform(
+            withJson(
+                as(SCHEDULER, post("/api/v1/assignments")),
+                Map.of(
+                    "pairingId",
+                    own,
+                    "crewMemberId",
+                    crewId("AD-1003"),
+                    "position",
+                    "CAPTAIN",
+                    "slotNo",
+                    1)))
+        .andExpect(status().isCreated());
+
     mockMvc
         .perform(as(CREW, get("/api/v1/roster-periods")))
         .andExpect(status().isOk())
@@ -209,17 +225,23 @@ class SecurityIT extends AbstractApiIT {
     mockMvc
         .perform(as(CREW, get("/api/v1/pairings")))
         .andExpect(jsonPath("$.page.totalElements").value(0));
-    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + pairing))).andExpect(status().isNotFound());
+    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + own))).andExpect(status().isNotFound());
 
     setPeriodStatus("PUBLISHED");
     mockMvc
         .perform(as(CREW, get("/api/v1/roster-periods")))
         .andExpect(jsonPath("$.page.totalElements").value(1));
     mockMvc.perform(as(CREW, get("/api/v1/roster-periods/" + period))).andExpect(status().isOk());
+    // PRD 14: a crew member sees only the pairings they are assigned to.
     mockMvc
-        .perform(as(CREW, get("/api/v1/pairings")))
-        .andExpect(jsonPath("$.page.totalElements").value(59));
-    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + pairing))).andExpect(status().isOk());
+        .perform(as(CREW, get("/api/v1/pairings?periodId=" + period)))
+        .andExpect(jsonPath("$.page.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(own.toString()));
+    mockMvc.perform(as(CREW, get("/api/v1/pairings/" + own))).andExpect(status().isOk());
+    mockMvc
+        .perform(as(CREW, get("/api/v1/pairings/" + other)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
 
   @ParameterizedTest(name = "{0} {1} {2}")
