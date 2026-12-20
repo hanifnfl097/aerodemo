@@ -1,0 +1,43 @@
+# Run from the repository root:
+#   cp .env.example .env
+#   docker compose -f docker/compose.yaml up -d --build
+# Paths below are relative to this file's folder (docker/), hence ../.env and context: ..
+name: crew-roster
+
+services:
+  postgres:
+    image: postgres:16
+    env_file: ../.env
+    ports:
+      # Host port 5433 avoids clashing with a PostgreSQL installed natively on 5432 (ADR 0002).
+      - "${ROSTER_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    env_file: ../.env
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  solver:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.solver
+    env_file: ../.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
