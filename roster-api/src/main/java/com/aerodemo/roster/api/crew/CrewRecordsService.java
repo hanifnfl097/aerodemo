@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.crew;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.auth.CurrentUser;
 import com.aerodemo.roster.api.common.RosterProperties;
 import com.aerodemo.roster.api.common.error.ApiException;
@@ -45,6 +47,7 @@ public class CrewRecordsService {
   private final AircraftTypeRepository aircraftTypes;
   private final CrewMapper mapper;
   private final RosterProperties properties;
+  private final AuditService audit;
   private final Clock clock;
 
   public CrewRecordsService(
@@ -55,6 +58,7 @@ public class CrewRecordsService {
       AircraftTypeRepository aircraftTypes,
       CrewMapper mapper,
       RosterProperties properties,
+      AuditService audit,
       Clock clock) {
     this.crewMembers = crewMembers;
     this.qualifications = qualifications;
@@ -63,6 +67,7 @@ public class CrewRecordsService {
     this.aircraftTypes = aircraftTypes;
     this.mapper = mapper;
     this.properties = properties;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -89,8 +94,10 @@ public class CrewRecordsService {
         qualifications.saveAndFlush(
             new CrewQualification(
                 crew.getId(), request.aircraftTypeId(), request.validFrom(), request.validUntil()));
+    QualificationResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.QUALIFICATION_ADDED, crew.getId(), null, null, response);
     log.info("QUALIFICATION_ADDED employeeNo={}", crew.getEmployeeNo());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   @Transactional
@@ -101,6 +108,12 @@ public class CrewRecordsService {
             .findByIdAndCrewMemberId(qualificationId, crew.getId())
             .orElseThrow(ApiException::notFound);
     ETags.check(expectedVersion, qualification.getVersion());
+    audit.record(
+        AuditAction.QUALIFICATION_REMOVED,
+        crew.getId(),
+        null,
+        mapper.toResponse(qualification),
+        null);
     qualifications.delete(qualification);
     qualifications.flush();
     log.info("QUALIFICATION_DELETED employeeNo={}", crew.getEmployeeNo());
@@ -129,8 +142,10 @@ public class CrewRecordsService {
                 request.validFrom(),
                 request.validUntil(),
                 blankToNull(request.referenceNo())));
+    CredentialResponse response = mapper.toResponse(saved, today());
+    audit.record(AuditAction.CREDENTIAL_CREATED, crew.getId(), null, null, response);
     log.info("CREDENTIAL_ADDED employeeNo={} type={}", crew.getEmployeeNo(), saved.getType());
-    return mapper.toResponse(saved, today());
+    return response;
   }
 
   @Transactional
@@ -143,14 +158,17 @@ public class CrewRecordsService {
             .orElseThrow(ApiException::notFound);
     ETags.check(expectedVersion, credential.getVersion());
     checkCredentialRange(request);
+    CredentialResponse before = mapper.toResponse(credential, today());
     credential.update(
         request.type(),
         request.validFrom(),
         request.validUntil(),
         blankToNull(request.referenceNo()));
     CrewCredential saved = credentials.saveAndFlush(credential);
+    CredentialResponse response = mapper.toResponse(saved, today());
+    audit.record(AuditAction.CREDENTIAL_UPDATED, crew.getId(), null, before, response);
     log.info("CREDENTIAL_UPDATED employeeNo={} type={}", crew.getEmployeeNo(), saved.getType());
-    return mapper.toResponse(saved, today());
+    return response;
   }
 
   // ---- absences ----
@@ -185,8 +203,10 @@ public class CrewRecordsService {
                 request.endDate(),
                 null,
                 blankToNull(request.note())));
+    AbsenceResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.ABSENCE_CREATED, crew.getId(), null, null, response);
     log.info("ABSENCE_ADDED employeeNo={} type={}", crew.getEmployeeNo(), saved.getType());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   @Transactional
@@ -197,6 +217,7 @@ public class CrewRecordsService {
             .findByIdAndCrewMemberId(absenceId, crew.getId())
             .orElseThrow(ApiException::notFound);
     ETags.check(expectedVersion, absence.getVersion());
+    audit.record(AuditAction.ABSENCE_DELETED, crew.getId(), null, mapper.toResponse(absence), null);
     absences.delete(absence);
     absences.flush();
     log.info("ABSENCE_DELETED employeeNo={}", crew.getEmployeeNo());

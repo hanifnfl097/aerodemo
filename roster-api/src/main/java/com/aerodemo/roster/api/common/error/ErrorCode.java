@@ -3,8 +3,8 @@ package com.aerodemo.roster.api.common.error;
 import org.springframework.http.HttpStatus;
 
 /**
- * Error codes of PRD 12 that apply from M1, plus three framework-level codes (405, 406, 415) that
- * PRD 12 does not list; see ADR 0002.
+ * Error codes of PRD 12 that apply so far, plus framework-level codes PRD 12 does not list (405,
+ * 406, 413, 415); see ADR 0002.
  */
 public enum ErrorCode {
   VALIDATION_FAILED(HttpStatus.BAD_REQUEST),
@@ -17,7 +17,12 @@ public enum ErrorCode {
   NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE),
   VERSION_CONFLICT(HttpStatus.CONFLICT),
   DUPLICATE_RESOURCE(HttpStatus.CONFLICT),
+  PERIOD_NOT_EDITABLE(HttpStatus.CONFLICT),
+  PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+  ASSIGNMENT_REJECTED(HttpStatus.UNPROCESSABLE_CONTENT),
+  PAIRING_INVALID(HttpStatus.UNPROCESSABLE_CONTENT),
+  IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT),
   ACCOUNT_LOCKED(HttpStatus.LOCKED),
   PRECONDITION_REQUIRED(HttpStatus.PRECONDITION_REQUIRED),
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS),

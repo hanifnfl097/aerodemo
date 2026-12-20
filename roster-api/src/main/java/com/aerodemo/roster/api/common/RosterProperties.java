@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.common;
 
+import com.aerodemo.roster.rules.DutyOffsets;
+import com.aerodemo.roster.rules.PairingLegRules;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -8,6 +10,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -20,7 +23,39 @@ public record RosterProperties(
     @NotNull ZoneId calendarZone,
     @Valid @NotNull Cors cors,
     @Valid @NotNull Security security,
-    @Valid @NotNull Docs docs) {
+    @Valid @NotNull Docs docs,
+    @Valid @NotNull Duty duty,
+    @Valid @NotNull Pairing pairing,
+    @Valid @NotNull Idempotency idempotency,
+    @Valid @NotNull Http http) {
+
+  /** Report and release offsets of PRD 10 ({@code roster.duty.*}). */
+  public record Duty(
+      @NotNull Duration reportOffsetCockpit,
+      @NotNull Duration reportOffsetCabin,
+      @NotNull Duration releaseOffset) {
+
+    public DutyOffsets offsets() {
+      return new DutyOffsets(reportOffsetCockpit, reportOffsetCabin, releaseOffset);
+    }
+  }
+
+  /**
+   * PRD 7.4 leg gaps: inside one duty and between duties ({@code min-layover-gap}, ADR 0002 item
+   * 2).
+   */
+  public record Pairing(@NotNull Duration minTurnaround, @NotNull Duration minLayoverGap) {
+
+    public PairingLegRules.Limits limits() {
+      return new PairingLegRules.Limits(minTurnaround, minLayoverGap);
+    }
+  }
+
+  /** Lifetime of a stored Idempotency-Key response (PRD 7.7: 24 hours). */
+  public record Idempotency(@NotNull Duration ttl) {}
+
+  /** Largest accepted request body (PRD 21.2: 1 MB). */
+  public record Http(@NotNull DataSize maxRequestBody) {}
 
   /** CORS origins; empty means no cross-origin access. */
   public record Cors(List<String> allowedOrigins) {

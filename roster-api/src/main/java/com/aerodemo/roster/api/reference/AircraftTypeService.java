@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.reference;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
@@ -27,14 +29,17 @@ public class AircraftTypeService {
   private final AircraftTypeRepository aircraftTypes;
   private final ReferenceMapper mapper;
   private final TransactionTemplate transactions;
+  private final AuditService audit;
 
   public AircraftTypeService(
       AircraftTypeRepository aircraftTypes,
       ReferenceMapper mapper,
-      TransactionTemplate transactions) {
+      TransactionTemplate transactions,
+      AuditService audit) {
     this.aircraftTypes = aircraftTypes;
     this.mapper = mapper;
     this.transactions = transactions;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -54,16 +59,22 @@ public class AircraftTypeService {
     if (aircraftTypes.findByCode(code).isPresent()) {
       throw ApiException.duplicate();
     }
-    return mapper.toResponse(
-        aircraftTypes.saveAndFlush(new AircraftType(code, request.name().trim())));
+    AircraftTypeResponse created =
+        mapper.toResponse(
+            aircraftTypes.saveAndFlush(new AircraftType(code, request.name().trim())));
+    audit.record(AuditAction.AIRCRAFT_TYPE_CREATED, created.id(), null, null, created);
+    return created;
   }
 
   @Transactional
   public AircraftTypeResponse update(UUID id, long expectedVersion, AircraftTypeRequest request) {
     AircraftType type = find(id);
     ETags.check(expectedVersion, type.getVersion());
+    AircraftTypeResponse before = mapper.toResponse(type);
     type.update(request.code().trim(), request.name().trim());
-    return mapper.toResponse(aircraftTypes.saveAndFlush(type));
+    AircraftTypeResponse after = mapper.toResponse(aircraftTypes.saveAndFlush(type));
+    audit.record(AuditAction.AIRCRAFT_TYPE_UPDATED, id, null, before, after);
+    return after;
   }
 
   /**
@@ -83,7 +94,9 @@ public class AircraftTypeService {
           AircraftType type =
               aircraftTypes.findForComplementUpdate(id).orElseThrow(ApiException::notFound);
           ETags.check(expectedVersion, type.getVersion());
+          AircraftTypeResponse before = mapper.toResponse(type);
           type.replaceComplements(required);
+          audit.record(AuditAction.COMPLEMENTS_REPLACED, id, null, before, items);
         });
     // Self-invocation bypasses @Transactional on get(), so the read gets its own transaction.
     return transactions.execute(status -> mapper.toResponse(find(id)));

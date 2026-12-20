@@ -34,6 +34,15 @@ public class ApiErrors {
       HttpServletRequest request,
       List<ApiError.FieldIssue> details,
       Long currentVersion) {
+    return build(code, request, details, List.of(), currentVersion);
+  }
+
+  public ApiError build(
+      ErrorCode code,
+      HttpServletRequest request,
+      List<ApiError.FieldIssue> details,
+      List<ViolationResponse> violations,
+      Long currentVersion) {
     return new ApiError(
         code.status().value(),
         code.name(),
@@ -41,6 +50,7 @@ public class ApiErrors {
         RequestIdFilter.currentId(request),
         Instant.now(clock),
         details == null || details.isEmpty() ? null : List.copyOf(details),
+        violations == null || violations.isEmpty() ? null : List.copyOf(violations),
         currentVersion);
   }
 

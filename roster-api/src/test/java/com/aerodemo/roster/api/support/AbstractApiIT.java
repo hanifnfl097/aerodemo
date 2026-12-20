@@ -1,5 +1,6 @@
 package com.aerodemo.roster.api.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,7 +11,10 @@ import com.aerodemo.roster.testsupport.PostgresTestcontainersConfig;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -138,5 +142,62 @@ public abstract class AbstractApiIT {
 
   protected long versionOf(String table, UUID id) {
     return jdbc.queryForObject("select version from " + table + " where id = ?", Long.class, id);
+  }
+
+  /** Id of the seeded period 2027-01. */
+  protected UUID periodId() {
+    return jdbc.queryForObject("select id from roster_periods where name = '2027-01'", UUID.class);
+  }
+
+  protected UUID pairingId(String code) {
+    return jdbc.queryForObject("select id from pairings where code = ?", UUID.class, code);
+  }
+
+  protected UUID flightId(String flightNo) {
+    return jdbc.queryForObject("select id from flights where flight_no = ?", UUID.class, flightNo);
+  }
+
+  protected void setPeriodStatus(String status) {
+    jdbc.update("update roster_periods set status = ? where name = '2027-01'", status);
+  }
+
+  /** Ids of the audit rows written so far, login attempts left out. */
+  protected Set<UUID> auditIds() {
+    return new HashSet<>(
+        jdbc.queryForList(
+            "select id from audit_events where action not like 'LOGIN_%'", UUID.class));
+  }
+
+  /**
+   * PRD 15.2: the write since {@code before} left exactly one audit row, with this action and
+   * entity. Returns the row for further checks.
+   */
+  protected Map<String, Object> assertSingleAudit(Set<UUID> before, String action, UUID entityId) {
+    List<Map<String, Object>> rows =
+        jdbc
+            .queryForList(
+                """
+                select id, action, entity_type, entity_id, roster_period_id, actor_username,
+                       before::text as before_json, after::text as after_json, request_id
+                from audit_events where action not like 'LOGIN_%'
+                """)
+            .stream()
+            .filter(row -> !before.contains((UUID) row.get("id")))
+            .toList();
+    assertThat(rows).as("new audit rows").hasSize(1);
+    assertThat(rows.getFirst())
+        .containsEntry("action", action)
+        .containsEntry("entity_id", entityId);
+    return rows.getFirst();
+  }
+
+  /** {@link #assertSingleAudit(Set, String, UUID)} for a test whose only write is this one. */
+  protected Map<String, Object> assertSingleAudit(String action, UUID entityId) {
+    return assertSingleAudit(Set.of(), action, entityId);
+  }
+
+  /** No audit row was added since {@code before}, e.g. after a rejected write. */
+  protected void assertNoNewAudit(Set<UUID> before) {
+    assertThat(auditIds()).isEqualTo(before);
   }
 }

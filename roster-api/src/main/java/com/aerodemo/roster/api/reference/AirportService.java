@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.reference;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
@@ -24,10 +26,12 @@ public class AirportService {
 
   private final AirportRepository airports;
   private final ReferenceMapper mapper;
+  private final AuditService audit;
 
-  public AirportService(AirportRepository airports, ReferenceMapper mapper) {
+  public AirportService(AirportRepository airports, ReferenceMapper mapper, AuditService audit) {
     this.airports = airports;
     this.mapper = mapper;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -56,7 +60,9 @@ public class AirportService {
             request.name().trim(),
             request.city().trim(),
             request.timezone());
-    return mapper.toResponse(airports.saveAndFlush(airport));
+    AirportResponse created = mapper.toResponse(airports.saveAndFlush(airport));
+    audit.record(AuditAction.AIRPORT_CREATED, created.id(), null, null, created);
+    return created;
   }
 
   @Transactional
@@ -64,13 +70,16 @@ public class AirportService {
     validateZone(request.timezone());
     Airport airport = find(id);
     ETags.check(expectedVersion, airport.getVersion());
+    AirportResponse before = mapper.toResponse(airport);
     airport.update(
         upper(request.iataCode()),
         upper(request.icaoCode()),
         request.name().trim(),
         request.city().trim(),
         request.timezone());
-    return mapper.toResponse(airports.saveAndFlush(airport));
+    AirportResponse after = mapper.toResponse(airports.saveAndFlush(airport));
+    audit.record(AuditAction.AIRPORT_UPDATED, id, null, before, after);
+    return after;
   }
 
   /** PRD 7.1: a region id from the IANA database, not an offset such as +07:00. */

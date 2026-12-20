@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.auth;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.auth.AuthDtos.MeResponse;
 import com.aerodemo.roster.api.auth.AuthDtos.TokenResponse;
 import com.aerodemo.roster.api.common.RosterProperties;
@@ -12,6 +14,7 @@ import com.aerodemo.roster.persistence.user.UserAccountRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,9 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Login, refresh token rotation, logout and profile (PRD 14). Failed attempts are committed even
- * though the request fails, hence {@code noRollbackFor}. Security events go to the log until the
- * audit table arrives in M2.
+ * Login, refresh token rotation, logout and profile (PRD 14). Failed attempts and their audit rows
+ * are committed even though the request fails, hence {@code noRollbackFor}. A failed login with an
+ * unknown username is only logged: it has no user to point at (ADR 0002).
  */
 @Service
 public class AuthService {
@@ -34,6 +37,7 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final AccessTokens accessTokens;
   private final RosterProperties properties;
+  private final AuditService audit;
   private final Clock clock;
 
   /** Compared against for unknown usernames so both failure paths cost one bcrypt check. */
@@ -45,12 +49,14 @@ public class AuthService {
       PasswordEncoder passwordEncoder,
       AccessTokens accessTokens,
       RosterProperties properties,
+      AuditService audit,
       Clock clock) {
     this.users = users;
     this.refreshTokens = refreshTokens;
     this.passwordEncoder = passwordEncoder;
     this.accessTokens = accessTokens;
     this.properties = properties;
+    this.audit = audit;
     this.clock = clock;
     this.dummyHash = passwordEncoder.encode("timing-equaliser-not-a-real-password");
   }
@@ -68,6 +74,7 @@ public class AuthService {
     UserAccount user = found.get();
     if (user.isLockedAt(now)) {
       log.warn("LOGIN_FAILED reason=locked username={}", user.getUsername());
+      auditFailedLogin(user, "LOCKED");
       throw ApiException.of(ErrorCode.ACCOUNT_LOCKED);
     }
     boolean passwordMatches = passwordEncoder.matches(password, user.getPasswordHash());
@@ -76,15 +83,37 @@ public class AuthService {
       users.registerFailedLogin(
           user.getId(), login.maxFailedAttempts(), now.plus(login.lockoutDuration()));
       log.info("LOGIN_FAILED reason=bad-password username={}", user.getUsername());
+      auditFailedLogin(user, "BAD_PASSWORD");
       throw ApiException.of(ErrorCode.INVALID_CREDENTIALS);
     }
     if (!user.isEnabled()) {
       log.info("LOGIN_FAILED reason=disabled username={}", user.getUsername());
+      auditFailedLogin(user, "DISABLED");
       throw ApiException.of(ErrorCode.INVALID_CREDENTIALS);
     }
     users.registerSuccessfulLogin(user.getId());
     log.info("LOGIN_SUCCEEDED username={}", user.getUsername());
+    audit.recordAs(
+        user.getId(),
+        user.getUsername(),
+        AuditAction.LOGIN_SUCCEEDED,
+        user.getId(),
+        null,
+        null,
+        null);
     return issueTokens(user, now);
+  }
+
+  /** The attempt is not the account owner's act, so only the attempted username is the actor. */
+  private void auditFailedLogin(UserAccount user, String reason) {
+    audit.recordAs(
+        null,
+        user.getUsername(),
+        AuditAction.LOGIN_FAILED,
+        user.getId(),
+        null,
+        null,
+        Map.of("reason", reason));
   }
 
   /**
@@ -102,6 +131,14 @@ public class AuthService {
       if (current.getReplacedById() != null) {
         int revoked = refreshTokens.revokeAllActive(current.getUserId(), now);
         log.warn("REFRESH_TOKEN_REUSED userId={} revokedTokens={}", current.getUserId(), revoked);
+        audit.recordAs(
+            null,
+            null,
+            AuditAction.REFRESH_TOKEN_REUSED,
+            current.getUserId(),
+            null,
+            null,
+            Map.of("revokedTokens", revoked));
       }
       throw unauthenticated();
     }

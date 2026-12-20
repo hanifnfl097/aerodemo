@@ -13,8 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** PRD 8: migrations V1 to V4 build the schema of PRD 7 and its constraints hold. */
+/** PRD 8: migrations V1 to V10 build the schema of PRD 7 and its constraints hold. */
 @PersistenceIntegrationTest
 class FlywayMigrationIT {
 
@@ -25,6 +26,7 @@ class FlywayMigrationIT {
   @Autowired JdbcTemplate jdbc;
   @Autowired DatabaseCleaner cleaner;
   @Autowired EntityManagerFactory entityManagerFactory;
+  @Autowired TransactionTemplate transactions;
 
   @BeforeEach
   void clean() {
@@ -32,7 +34,7 @@ class FlywayMigrationIT {
   }
 
   @Test
-  void createsEveryTableOfMilestoneOne() {
+  void createsEveryTableOfPrdSectionSeven() {
     List<String> tables =
         jdbc.queryForList(
             "select tablename from pg_tables where schemaname = 'public'", String.class);
@@ -48,7 +50,138 @@ class FlywayMigrationIT {
             "crew_hour_baselines",
             "crew_absences",
             "users",
-            "refresh_tokens");
+            "refresh_tokens",
+            "roster_periods",
+            "flights",
+            "pairings",
+            "pairing_legs",
+            "solver_runs",
+            "solver_suggestions",
+            "assignments",
+            "leave_requests",
+            "swap_requests",
+            "audit_events",
+            "notifications",
+            "idempotency_keys");
+  }
+
+  @Test
+  void overlappingAssignmentsOfOneCrewMemberAreRejected() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID first = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID second = insertPairing(period, "P-2", "2027-01-15T03:00:00Z", "2027-01-15T07:00:00Z");
+    insertAssignment(first, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+
+    assertThatThrownBy(
+            () -> insertAssignment(second, crew, 1, "2027-01-15T03:00:00Z", "2027-01-15T07:00:00Z"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(EXCLUSION_VIOLATION))
+        .hasMessageContaining("ex_assignment_no_overlap");
+  }
+
+  @Test
+  void touchingAssignmentSpansDoNotOverlap() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID first = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID second = insertPairing(period, "P-2", "2027-01-15T05:00:00Z", "2027-01-15T07:00:00Z");
+    insertAssignment(first, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+
+    insertAssignment(second, crew, 1, "2027-01-15T05:00:00Z", "2027-01-15T07:00:00Z");
+
+    assertThat(jdbc.queryForObject("select count(*) from assignments", Integer.class)).isEqualTo(2);
+  }
+
+  @Test
+  void slotAndCrewAreUniquePerPairing() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID other = insertCrew("AD-9002", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID pairing = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    insertAssignment(pairing, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+
+    assertThatThrownBy(
+            () ->
+                insertAssignment(pairing, other, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z"))
+        .hasMessageContaining("uq_assignment_slot");
+    assertThatThrownBy(
+            () ->
+                insertAssignment(pairing, crew, 2, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z"))
+        .hasMessageContaining("uq_assignment_crew_pairing");
+  }
+
+  /** PRD 8: the constraint is deferrable so a swap of two overlapping duties fits in one tx. */
+  @Test
+  void overlapCheckCanBeDeferredInsideOneTransaction() {
+    UUID crewA = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID crewB = insertCrew("AD-9002", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID p1 = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID p2 = insertPairing(period, "P-2", "2027-01-15T03:00:00Z", "2027-01-15T07:00:00Z");
+    UUID a1 = insertAssignment(p1, crewA, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID a2 = insertAssignment(p2, crewB, 1, "2027-01-15T03:00:00Z", "2027-01-15T07:00:00Z");
+
+    transactions.executeWithoutResult(
+        status -> {
+          jdbc.execute("set constraints ex_assignment_no_overlap deferred");
+          // Halfway through, crew B holds both overlapping pairings; fine until commit.
+          jdbc.update("update assignments set crew_member_id = ? where id = ?", crewB, a1);
+          jdbc.update("update assignments set crew_member_id = ? where id = ?", crewA, a2);
+        });
+
+    assertThat(
+            jdbc.queryForObject(
+                "select crew_member_id from assignments where id = ?", UUID.class, a1))
+        .isEqualTo(crewB);
+  }
+
+  @Test
+  void overlappingRosterPeriodsAreRejected() {
+    insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+
+    assertThatThrownBy(() -> insertPeriod("2027-01b", "2027-01-31", "2027-02-27"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(EXCLUSION_VIOLATION));
+    insertPeriod("2027-02", "2027-02-01", "2027-02-28");
+  }
+
+  @Test
+  void auditEventsCannotBeUpdatedOrDeleted() {
+    UUID id =
+        jdbc.queryForObject(
+            """
+            insert into audit_events (action, entity_type, entity_id)
+            values ('PERIOD_CREATED', 'ROSTER_PERIOD', gen_random_uuid()) returning id
+            """,
+            UUID.class);
+
+    assertThatThrownBy(() -> jdbc.update("update audit_events set action = 'X' where id = ?", id))
+        .hasMessageContaining("append-only");
+    assertThatThrownBy(() -> jdbc.update("delete from audit_events where id = ?", id))
+        .hasMessageContaining("append-only");
+    assertThat(jdbc.queryForObject("select action from audit_events", String.class))
+        .isEqualTo("PERIOD_CREATED");
+  }
+
+  @Test
+  void flightRouteAndTimesAreChecked() {
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID airport = insertAirportIfMissing();
+    UUID type = insertAircraftType("Z999");
+
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    """
+                    insert into flights (roster_period_id, flight_no, origin_id, destination_id,
+                                         sched_departure, sched_arrival, aircraft_type_id)
+                    values (?, 'AD1', ?, ?, timestamptz '2027-01-05T00:00:00Z',
+                            timestamptz '2027-01-05T01:00:00Z', ?)
+                    """,
+                    period,
+                    airport,
+                    airport,
+                    type))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
   }
 
   @Test
@@ -174,6 +307,54 @@ class FlywayMigrationIT {
         "insert into aircraft_types (code, name) values (?, 'Fiktif') returning id",
         UUID.class,
         code);
+  }
+
+  private UUID insertPeriod(String name, String start, String end) {
+    return jdbc.queryForObject(
+        """
+        insert into roster_periods (name, start_date, end_date)
+        values (?, cast(? as date), cast(? as date)) returning id
+        """,
+        UUID.class,
+        name,
+        start,
+        end);
+  }
+
+  private UUID insertPairing(UUID period, String code, String start, String end) {
+    UUID airport = insertAirportIfMissing();
+    List<UUID> types =
+        jdbc.queryForList("select id from aircraft_types where code = 'Z320'", UUID.class);
+    UUID type = types.isEmpty() ? insertAircraftType("Z320") : types.getFirst();
+    return jdbc.queryForObject(
+        """
+        insert into pairings (roster_period_id, code, base_airport_id, aircraft_type_id,
+                              span_start, span_end)
+        values (?, ?, ?, ?, cast(? as timestamptz), cast(? as timestamptz)) returning id
+        """,
+        UUID.class,
+        period,
+        code,
+        airport,
+        type,
+        start,
+        end);
+  }
+
+  private UUID insertAssignment(UUID pairing, UUID crew, int slot, String start, String end) {
+    return jdbc.queryForObject(
+        """
+        insert into assignments (pairing_id, crew_member_id, position, slot_no, source,
+                                 span_start, span_end)
+        values (?, ?, 'CAPTAIN', ?, 'MANUAL', cast(? as timestamptz), cast(? as timestamptz))
+        returning id
+        """,
+        UUID.class,
+        pairing,
+        crew,
+        slot,
+        start,
+        end);
   }
 
   private void insertAbsence(UUID crew, String start, String end) {

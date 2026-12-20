@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.user;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
@@ -38,6 +40,7 @@ public class UserService {
   private final RefreshTokenRepository refreshTokens;
   private final PasswordEncoder passwordEncoder;
   private final UserMapper mapper;
+  private final AuditService audit;
   private final Clock clock;
 
   public UserService(
@@ -46,12 +49,14 @@ public class UserService {
       RefreshTokenRepository refreshTokens,
       PasswordEncoder passwordEncoder,
       UserMapper mapper,
+      AuditService audit,
       Clock clock) {
     this.users = users;
     this.crewMembers = crewMembers;
     this.refreshTokens = refreshTokens;
     this.passwordEncoder = passwordEncoder;
     this.mapper = mapper;
+    this.audit = audit;
     this.clock = clock;
   }
 
@@ -87,8 +92,10 @@ public class UserService {
             request.role(),
             request.crewMemberId());
     UserAccount saved = users.saveAndFlush(user);
+    UserResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.USER_CREATED, saved.getId(), null, null, response);
     log.info("USER_CREATED userId={} role={}", saved.getId(), saved.getRole());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   @Transactional
@@ -101,6 +108,7 @@ public class UserService {
     }
     UserAccount user = find(id);
     ETags.check(expectedVersion, user.getVersion());
+    UserResponse before = mapper.toResponse(user);
 
     UserRole role = Objects.requireNonNullElse(request.role(), user.getRole());
     UUID crewMemberId;
@@ -127,8 +135,10 @@ public class UserService {
     if (revokeSessions) {
       refreshTokens.revokeAllActive(saved.getId(), clock.instant());
     }
+    UserResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.USER_UPDATED, saved.getId(), null, before, response);
     log.info("USER_UPDATED userId={} role={}", saved.getId(), saved.getRole());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   /** PRD 7.2: CREW accounts link to exactly one existing crew member; other roles link to none. */

@@ -70,7 +70,12 @@ public class OpenApiConfig {
                 new Tag().name("auth").description("Login, refresh token, logout, profil"),
                 new Tag().name("users").description("Pengelolaan akun (ADMIN)"),
                 new Tag().name("reference").description("Bandara, tipe pesawat, komplemen"),
-                new Tag().name("crew").description("Kru, kualifikasi, kredensial, absensi")));
+                new Tag().name("crew").description("Kru, kualifikasi, kredensial, absensi"),
+                new Tag().name("roster-periods").description("Periode roster"),
+                new Tag().name("flights").description("Penerbangan dalam periode"),
+                new Tag().name("pairings").description("Pairing, leg, duty, kandidat kru"),
+                new Tag().name("assignments").description("Penugasan kru ke slot pairing"),
+                new Tag().name("audit").description("Jejak audit (hanya baca)")));
   }
 
   /** Registers the ApiError schema, which only appears through the responses added below. */

@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.crew;
 
+import com.aerodemo.roster.api.audit.AuditAction;
+import com.aerodemo.roster.api.audit.AuditService;
 import com.aerodemo.roster.api.auth.CurrentUser;
 import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.paging.PageQuery;
@@ -39,12 +41,17 @@ public class CrewMemberService {
   private final CrewMemberRepository crewMembers;
   private final AirportRepository airports;
   private final CrewMapper mapper;
+  private final AuditService audit;
 
   public CrewMemberService(
-      CrewMemberRepository crewMembers, AirportRepository airports, CrewMapper mapper) {
+      CrewMemberRepository crewMembers,
+      AirportRepository airports,
+      CrewMapper mapper,
+      AuditService audit) {
     this.crewMembers = crewMembers;
     this.airports = airports;
     this.mapper = mapper;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -95,8 +102,10 @@ public class CrewMemberService {
             Objects.requireNonNullElse(request.status(), CrewStatus.ACTIVE),
             request.hiredOn());
     CrewMember saved = crewMembers.saveAndFlush(crew);
+    CrewMemberResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.CREW_CREATED, saved.getId(), null, null, response);
     log.info("CREW_CREATED employeeNo={}", saved.getEmployeeNo());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   /**
@@ -108,6 +117,7 @@ public class CrewMemberService {
     validate(request);
     CrewMember crew = crewMembers.findById(id).orElseThrow(ApiException::notFound);
     ETags.check(expectedVersion, crew.getVersion());
+    CrewMemberResponse before = mapper.toResponse(crew);
     crew.update(
         request.employeeNo().trim(),
         request.fullName().trim(),
@@ -116,8 +126,10 @@ public class CrewMemberService {
         Objects.requireNonNullElse(request.status(), crew.getStatus()),
         request.hiredOn());
     CrewMember saved = crewMembers.saveAndFlush(crew);
+    CrewMemberResponse response = mapper.toResponse(saved);
+    audit.record(AuditAction.CREW_UPDATED, saved.getId(), null, before, response);
     log.info("CREW_UPDATED employeeNo={}", saved.getEmployeeNo());
-    return mapper.toResponse(saved);
+    return response;
   }
 
   /**

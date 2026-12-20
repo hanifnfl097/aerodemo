@@ -1,6 +1,11 @@
 package com.aerodemo.roster.persistence.demo;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -59,6 +64,96 @@ public final class DemoDataConstants {
   /** Crew reserved for golden scenarios T1 to T8; random leave never lands on them. */
   public static final Set<String> SCENARIO_CREW =
       Set.of("AD-1001", "AD-1003", "AD-1007", "AD-1009", "AD-1010", "AD-1015", "AD-1017");
+
+  public static final String T1_CREW = "AD-1003";
+  public static final String T2_CREW = "AD-1017";
+  public static final String T6_CREW = "AD-1001";
+  public static final String T8_CREW = "AD-1015";
+
+  // ---- stage 2: roster period, flights and pairings (M2) ----
+
+  /** Wall-clock zone of every seeded schedule time; PRD 19 writes its scenarios in WIB. */
+  public static final ZoneId SEED_ZONE = ZoneId.of("Asia/Jakarta");
+
+  public static final int PERIODS = 1;
+  public static final String PERIOD_NAME = "2027-01";
+  public static final LocalDate PERIOD_START = LocalDate.of(2027, 1, 1);
+  public static final LocalDate PERIOD_END = LocalDate.of(2027, 1, 31);
+
+  /**
+   * Fictional block times between the base and each destination, the same in both directions
+   * (decided with the project owner on 2026-12-21; ADR 0002). CGK-DPS 2h comes from T7 and CGK-KNO
+   * 2h45 makes the T1 round trip exactly 5h30. The list order is the order random picks use.
+   */
+  public static final List<String> DESTINATIONS =
+      List.of("SUB", "JOG", "PLM", "PDG", "DPS", "BPN", "UPG", "KNO");
+
+  public static final Map<String, Duration> BLOCK_TIMES =
+      Map.of(
+          "SUB", Duration.ofMinutes(90),
+          "JOG", Duration.ofMinutes(75),
+          "PLM", Duration.ofMinutes(65),
+          "PDG", Duration.ofMinutes(115),
+          "DPS", Duration.ofMinutes(120),
+          "BPN", Duration.ofMinutes(135),
+          "UPG", Duration.ofMinutes(150),
+          "KNO", Duration.ofMinutes(165));
+
+  /** Ground time at an outstation between two legs of one regular duty. */
+  public static final Duration OUTSTATION_TURNAROUND = Duration.ofMinutes(45);
+
+  /** Regular legs depart between these WIB times (PRD 19). */
+  public static final LocalTime EARLIEST_REGULAR_DEPARTURE = LocalTime.of(5, 0);
+
+  public static final LocalTime LATEST_REGULAR_DEPARTURE = LocalTime.of(20, 0);
+
+  public static final int DAY_TRIP_PAIRINGS = 20;
+  public static final int OVERNIGHT_PAIRINGS = 12;
+  public static final int THREE_DAY_PAIRINGS = 4;
+  public static final int REGULAR_PAIRINGS =
+      DAY_TRIP_PAIRINGS + OVERNIGHT_PAIRINGS + THREE_DAY_PAIRINGS;
+
+  /** Day trips and overnights fly two legs, three-day pairings four. */
+  public static final int REGULAR_FLIGHTS =
+      DAY_TRIP_PAIRINGS * 2 + OVERNIGHT_PAIRINGS * 2 + THREE_DAY_PAIRINGS * 4;
+
+  /** Codes of the golden-scenario pairings (PRD 19), in seeding order. */
+  public static final List<String> SCENARIO_PAIRING_CODES =
+      List.of(
+          "P2701-T1-1",
+          "P2701-T1-2",
+          "P2701-T1-3",
+          "P2701-T1-4",
+          "P2701-T1-5",
+          "P2701-T1-6",
+          "P2701-T2-A",
+          "P2701-T2-B",
+          "P2701-T2-C",
+          "P2701-T3-A",
+          "P2701-T3-B",
+          "P2701-T4-1",
+          "P2701-T5-1",
+          "P2701-T6-A",
+          "P2701-T6-B",
+          "P2701-T7-1",
+          "P2701-T8-1",
+          "P2701-T8-2",
+          "P2701-T8-3",
+          "P2701-T8-4",
+          "P2701-T8-5",
+          "P2701-T8-6",
+          "P2701-T8-7");
+
+  public static final int SCENARIO_PAIRINGS = SCENARIO_PAIRING_CODES.size();
+
+  /** T7 flies four legs; every other scenario pairing is a two-leg round trip. */
+  public static final int SCENARIO_FLIGHTS = (SCENARIO_PAIRINGS - 1) * 2 + 4;
+
+  public static final int PAIRINGS = REGULAR_PAIRINGS + SCENARIO_PAIRINGS;
+  public static final int FLIGHTS = REGULAR_FLIGHTS + SCENARIO_FLIGHTS;
+
+  /** Flight numbers run AD101, AD102, ... in pairing code order. */
+  public static final int FIRST_FLIGHT_NUMBER = 101;
 
   private DemoDataConstants() {}
 
