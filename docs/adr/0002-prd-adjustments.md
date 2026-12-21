@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2; butir 30 diputuskan pemilik proyek pada 2026-12-21; butir 31 sampai 38 dibuat saat M3 dan dilaporkan di laporan M3)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2; butir 30 dan 39 diputuskan pemilik proyek pada 2026-12-21; butir 31 sampai 38 dibuat saat M3 dan disetujui pemilik proyek pada 2026-12-21)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -13,7 +13,7 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
    - Alasan: prompt M1 meminta endpoint absensi (13.3) dan seed absensi, sedangkan bagian 8 menaruh tabelnya di V8 yang baru dibuat di M2.
    - Konsekuensi: kolom `leave_request_id` dibuat di V3 tanpa foreign key, karena `leave_requests` belum ada. FK ke `leave_requests` ditambahkan lewat migrasi baru di M2, setelah tabel itu dibuat.
    - Tabel migrasi di PRD bagian 8 diperbarui saat M1 dikerjakan.
-2. **Jarak minimum antar duty dalam satu pairing (PRD 7.4 butir 5) menjadi konfigurasi `roster.pairing.min-layover-gap`, default `PT10H`.**
+2. **Jarak minimum antar duty dalam satu pairing (PRD 7.4 butir 5) menjadi konfigurasi `roster.pairing.min-layover-gap`, default `PT10H`.** Default ini dinaikkan ke `PT10H30M` oleh butir 39.
    - Alasan: PRD menulis 10 jam langsung di teks, padahal aturan keras CLAUDE.md melarang angka tertanam di logika. Properti ini setara dengan `roster.pairing.min-turnaround` yang sudah ada. Dikerjakan di M2.
 3. **Root repositori adalah folder `backend`** (`air-crew-roster/backend`), bukan repo terpisah bernama `crew-roster`. Struktur di dalamnya mengikuti PRD bagian 4.
 4. **`roster-solver` menjalankan server HTTP hanya untuk actuator**, di port 8081 tanpa controller.
@@ -145,6 +145,11 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Filter** `severity`, `crewMemberId`, dan `code` digabung dengan AND. `errors` dan `warnings` menghitung daftar yang dikembalikan sesudah filter.
 37. **Properti 3 PRD 20** ("menghapus penugasan tidak pernah menambah pelanggaran") ditafsirkan sebagai: bila roster tanpa `ERROR`, menghapus satu penugasan tidak memunculkan kode pelanggaran baru untuk kru mana pun. Pada roster yang sudah ber-`ERROR`, penghapusan bisa menggeser jendela terburuk sehingga perbandingan himpunan tidak bermakna.
 38. **Tes konkurensi jam bulanan (`MonthlyLimitConcurrencyIT`)** memakai konteks tes dengan `roster.rules.flight-time.max-calendar-month=PT5H`, agar dua pairing pendek sudah cukup untuk melewati batas. Nilai produksi tetap 110 jam.
+39. **`roster.pairing.min-layover-gap` dinaikkan dari 10 jam ke 10 jam 30 menit, dan konsistensinya diperiksa saat start.**
+    - **Alasan:** dengan 10 jam, istirahat kokpit di antara dua duty pairing menginap hanya 8 jam 30 menit (10 jam dikurangi lapor 60 menit dan bebas tugas 30 menit). Itu di bawah R06 (9 jam). Pairing dengan jeda minimum jadi lolos aturan pairing, tetapi tidak pernah bisa diisi kru kokpit.
+    - **Nilai baru:** 10 jam 30 menit = istirahat kokpit 9 jam + lapor 60 menit + bebas tugas 30 menit. Kabin hanya butuh 9 jam 45 menit (8 jam + 75 menit + 30 menit).
+    - **Pemeriksaan saat start:** API menolak start dengan pesan yang menyebut kedua angka bila `min-layover-gap` lebih kecil dari `max(rest.min-cockpit + report-offset-cockpit, rest.min-cabin + report-offset-cabin) + release-offset`. Jadi konfigurasi yang tidak konsisten gagal cepat, bukan muncul sebagai penolakan penugasan.
+    - Angka ini parameter penyusunan pairing, bukan angka regulasi; semua angka regulasi tetap seperti PRD 10. Diputuskan pemilik proyek pada 2026-12-21 (mengikuti rekomendasi praktik terbaik).
 
 ## Keputusan pendukung (bukan penyimpangan)
 

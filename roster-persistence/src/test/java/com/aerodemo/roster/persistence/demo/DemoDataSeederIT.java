@@ -102,9 +102,9 @@ class DemoDataSeederIT {
           order by p.code, a.position, a.slot_no
           """);
 
-  /** The two limits of PRD 7.4 at their documented defaults. */
+  /** The two limits of PRD 7.4 as configured: 30 min turnaround, 10h30 layover (ADR item 39). */
   private static final PairingLegRules.Limits PRD_LIMITS =
-      new PairingLegRules.Limits(Duration.ofMinutes(30), Duration.ofHours(10));
+      new PairingLegRules.Limits(Duration.ofMinutes(30), Duration.ofMinutes(630));
 
   @Autowired DemoDataSeeder seeder;
   @Autowired RuleInputLoader loader;

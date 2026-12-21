@@ -85,9 +85,10 @@ roster:
     publish:
       require-full-complement: true
   # PRD 7.4 leg gaps; min-layover-gap replaces the 10 hours written in the PRD text (ADR 0002).
+  # 10h30 = cockpit rest 9h + report 60 min + release 30 min (item 39); checked at startup.
   pairing:
     min-turnaround: PT30M
-    min-layover-gap: PT10H
+    min-layover-gap: PT10H30M
   idempotency:
     ttl: PT24H
   http:

@@ -63,7 +63,7 @@ Aturan R01 sampai R14 mengikuti CASR Part 121 dan kerangka ICAO Annex 6 Part I. 
 | R13 | `CREW_INACTIVE`, `POSITION_MISMATCH`, `BASE_MISMATCH` | Semua | Kru aktif, posisi sesuai, base sama dengan pairing | - | Kebijakan operasional demo |
 | R14 | `COMPLEMENT_INCOMPLETE`, `SLOT_OUT_OF_RANGE` | Per pairing | Slot sesuai komplemen tipe pesawat | `publish.require-full-complement` | Kebijakan operasional demo |
 
-Lapor duty: kokpit 60 menit dan kabin 75 menit sebelum berangkat; bebas tugas 30 menit sesudah tiba (`roster.duty.*`). `LIMIT_NEARLY_REACHED` (WARNING) muncul untuk R02 sampai R04 bila total melewati 90 persen batas (`warn-threshold-percent`). Batas bulan dan tahun kalender dihitung dalam zona `roster.calendar-zone` (Asia/Jakarta).
+Lapor duty: kokpit 60 menit dan kabin 75 menit sebelum berangkat; bebas tugas 30 menit sesudah tiba (`roster.duty.*`). Jeda minimum antar duty dalam satu pairing (`roster.pairing.min-layover-gap`) 10 jam 30 menit, cukup untuk istirahat kokpit 9 jam; API menolak start bila nilai ini lebih kecil dari istirahat minimum ditambah waktu lapor dan bebas tugas (ADR 0002 butir 39). `LIMIT_NEARLY_REACHED` (WARNING) muncul untuk R02 sampai R04 bila total melewati 90 persen batas (`warn-threshold-percent`). Batas bulan dan tahun kalender dihitung dalam zona `roster.calendar-zone` (Asia/Jakarta).
 
 ## API
 

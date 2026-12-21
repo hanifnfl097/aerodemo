@@ -4,6 +4,7 @@ import com.aerodemo.roster.api.common.RosterProperties;
 import com.aerodemo.roster.persistence.rules.RuleSettings;
 import com.aerodemo.roster.rules.MessageCatalog;
 import com.aerodemo.roster.rules.RuleEngine;
+import com.aerodemo.roster.rules.RulesConfig;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,7 +22,8 @@ class RuleEngineConfig {
 
   @Bean
   RuleSettings ruleSettings(RosterProperties roster, RulesProperties rules) {
-    return new RuleSettings(
-        rules.toConfig(roster.duty().offsets()), roster.calendarZone(), RuleEngine.standard());
+    RulesConfig config = rules.toConfig(roster.duty().offsets());
+    RuleConfigConsistency.requireLayoverCoversRest(roster.pairing().minLayoverGap(), config);
+    return new RuleSettings(config, roster.calendarZone(), RuleEngine.standard());
   }
 }

@@ -116,10 +116,9 @@ public final class DemoDataConstants {
   public static final LocalTime LATEST_REGULAR_DEPARTURE = LocalTime.of(20, 0);
 
   /**
-   * Smallest gap between the two legs of an overnight pairing. Seed design, not a rule limit: the
-   * pairing rule asks for 10 hours ({@code roster.pairing.min-layover-gap}), but with report and
-   * release offsets that leaves cockpit crew 8h30 of rest. 10h45 leaves cabin crew the standard 9
-   * hours and cockpit crew 9h15, so initial assignments raise no rest finding.
+   * Smallest gap between the two legs of an overnight pairing. Seed design, not a rule limit: it is
+   * above {@code roster.pairing.min-layover-gap} (10h30) so cabin crew get the standard 9 hours of
+   * rest after report and release offsets, and no initial assignment uses reduced rest.
    */
   public static final Duration OVERNIGHT_MIN_GAP = Duration.ofMinutes(645);
 
