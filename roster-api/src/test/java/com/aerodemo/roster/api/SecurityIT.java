@@ -189,6 +189,20 @@ class SecurityIT extends AbstractApiIT {
         Arguments.of(CREW, "POST", "/api/v1/assignments/validate"),
         Arguments.of(ADMIN, "PUT", "/api/v1/assignments/" + any),
         Arguments.of(ADMIN, "DELETE", "/api/v1/assignments/" + any),
+        // Terbitkan periode: SCHEDULER; buka kembali: ADMIN; arsipkan: ADMIN and SCHEDULER
+        Arguments.of(ADMIN, "POST", "/api/v1/roster-periods/" + any + "/publish"),
+        Arguments.of(CREW, "POST", "/api/v1/roster-periods/" + any + "/publish"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/roster-periods/" + any + "/reopen"),
+        Arguments.of(CREW, "POST", "/api/v1/roster-periods/" + any + "/reopen"),
+        Arguments.of(CREW, "POST", "/api/v1/roster-periods/" + any + "/archive"),
+        // Lihat roster DRAFT dan pelanggaran: ADMIN and SCHEDULER
+        Arguments.of(CREW, "GET", "/api/v1/roster-periods/" + any + "/summary"),
+        Arguments.of(CREW, "GET", "/api/v1/roster-periods/" + any + "/violations"),
+        // Jadwal dan batas jam pribadi: CREW only
+        Arguments.of(ADMIN, "GET", "/api/v1/me/schedule"),
+        Arguments.of(SCHEDULER, "GET", "/api/v1/me/schedule"),
+        Arguments.of(ADMIN, "GET", "/api/v1/me/limits"),
+        Arguments.of(SCHEDULER, "GET", "/api/v1/me/limits"),
         // Baca audit: ADMIN and SCHEDULER
         Arguments.of(CREW, "GET", "/api/v1/audit-events"),
         Arguments.of(CREW, "GET", "/api/v1/audit-events/" + any));
@@ -271,7 +285,7 @@ class SecurityIT extends AbstractApiIT {
   }
 
   static Stream<String> crewReadPaths() {
-    return Stream.of("", "/qualifications", "/credentials", "/absences");
+    return Stream.of("", "/qualifications", "/credentials", "/absences", "/schedule", "/limits");
   }
 
   @ParameterizedTest

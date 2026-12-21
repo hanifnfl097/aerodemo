@@ -18,6 +18,8 @@ import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
 import com.aerodemo.roster.api.idempotency.IdempotencyService;
 import com.aerodemo.roster.api.idempotency.IdempotencyService.Outcome;
+import com.aerodemo.roster.api.notification.NotificationService;
+import com.aerodemo.roster.api.notification.NotificationService.Change;
 import com.aerodemo.roster.api.pairing.OverlapExplainer;
 import com.aerodemo.roster.api.pairing.PairingService;
 import com.aerodemo.roster.api.period.RosterLocks;
@@ -73,6 +75,7 @@ public class AssignmentService {
   private final IdempotencyService idempotency;
   private final AuditService audit;
   private final ViolationViews violationViews;
+  private final NotificationService notifications;
 
   public AssignmentService(
       AssignmentRepository assignments,
@@ -84,7 +87,8 @@ public class AssignmentService {
       OverlapExplainer overlaps,
       IdempotencyService idempotency,
       AuditService audit,
-      ViolationViews violationViews) {
+      ViolationViews violationViews,
+      NotificationService notifications) {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.aircraftTypes = aircraftTypes;
@@ -95,6 +99,7 @@ public class AssignmentService {
     this.idempotency = idempotency;
     this.audit = audit;
     this.violationViews = violationViews;
+    this.notifications = notifications;
   }
 
   /** {@code from}/{@code to} select assignments whose span overlaps {@code [from, to)}. */
@@ -200,6 +205,15 @@ public class AssignmentService {
         period.getId(),
         null,
         AuditView.of(saved, reason));
+    if (reason != null) {
+      notifications.assignmentChanged(
+          Change.ADDED,
+          saved.getCrewMemberId(),
+          pairing,
+          saved.getPosition(),
+          saved.getId(),
+          reason);
+    }
     return AssignmentResponse.of(saved, warnings(found));
   }
 
@@ -233,10 +247,17 @@ public class AssignmentService {
     rejectOnErrors(found);
 
     AuditView before = AuditView.of(assignment, null);
+    UUID previousCrew = assignment.getCrewMemberId();
     assignment.changeCrew(request.crewMemberId());
     Assignment saved = save(assignment, pairing);
     audit.record(
         AuditAction.ASSIGNMENT_UPDATED, id, period.getId(), before, AuditView.of(saved, reason));
+    if (reason != null && !previousCrew.equals(saved.getCrewMemberId())) {
+      notifications.assignmentChanged(
+          Change.REMOVED, previousCrew, pairing, saved.getPosition(), id, reason);
+      notifications.assignmentChanged(
+          Change.ADDED, saved.getCrewMemberId(), pairing, saved.getPosition(), id, reason);
+    }
     return AssignmentResponse.of(saved, warnings(found));
   }
 
@@ -259,13 +280,23 @@ public class AssignmentService {
         period.getId(),
         AuditView.of(assignment, null),
         reason == null ? null : Map.of("changeReason", reason));
+    if (reason != null) {
+      notifications.assignmentChanged(
+          Change.REMOVED,
+          assignment.getCrewMemberId(),
+          pairing,
+          assignment.getPosition(),
+          id,
+          reason);
+    }
     assignments.delete(assignment);
     assignments.flush();
   }
 
   /**
-   * PRD 13.5 step 2: DRAFT accepts any change, PUBLISHED needs a reason of 5 to 200 characters,
-   * ARCHIVED accepts none. Returns the reason to record, null on a DRAFT period.
+   * PRD 13.5 step 2 and PRD 12: DRAFT accepts any change; PUBLISHED without a reason is
+   * PERIOD_NOT_EDITABLE and with a reason shorter than 5 characters (after trimming) is
+   * VALIDATION_FAILED; ARCHIVED accepts none. Returns the reason to record, null on a DRAFT period.
    */
   private static String requireChangeAllowed(RosterPeriod period, String changeReason) {
     if (period.getStatus() == PeriodStatus.ARCHIVED) {
@@ -275,6 +306,9 @@ public class AssignmentService {
       return null;
     }
     String reason = changeReason == null ? "" : changeReason.trim();
+    if (reason.isEmpty()) {
+      throw ApiException.periodNotEditable();
+    }
     if (reason.length() < AssignmentDtos.REASON_MIN) {
       throw ApiException.invalid("changeReason", "changeReasonRequired");
     }

@@ -1,6 +1,8 @@
 package com.aerodemo.roster.persistence.user;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,6 +19,9 @@ public interface UserAccountRepository
   Optional<UserAccount> findByCrewMemberId(UUID crewMemberId);
 
   boolean existsByCrewMemberId(UUID crewMemberId);
+
+  /** Accounts of the given crew members; crew without an account are simply absent. */
+  List<UserAccount> findByCrewMemberIdIn(Collection<UUID> crewMemberIds);
 
   /**
    * Counts one failed login. When the count reaches {@code maxAttempts} the account is locked until

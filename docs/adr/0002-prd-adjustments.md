@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2; butir 30 dan 39 diputuskan pemilik proyek pada 2026-12-21; butir 31 sampai 38 dibuat saat M3 dan disetujui pemilik proyek pada 2026-12-21)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2; butir 30 dan 39 diputuskan pemilik proyek pada 2026-12-21; butir 31 sampai 38 dibuat saat M3 dan disetujui pemilik proyek pada 2026-12-21; butir 40 sampai 47 dibuat saat M4 mengikuti arahan "praktik terbaik" pemilik proyek dan dilaporkan di laporan M4)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -150,9 +150,52 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Nilai baru:** 10 jam 30 menit = istirahat kokpit 9 jam + lapor 60 menit + bebas tugas 30 menit. Kabin hanya butuh 9 jam 45 menit (8 jam + 75 menit + 30 menit).
     - **Pemeriksaan saat start:** API menolak start dengan pesan yang menyebut kedua angka bila `min-layover-gap` lebih kecil dari `max(rest.min-cockpit + report-offset-cockpit, rest.min-cabin + report-offset-cabin) + release-offset`. Jadi konfigurasi yang tidak konsisten gagal cepat, bukan muncul sebagai penolakan penugasan.
     - Angka ini parameter penyusunan pairing, bukan angka regulasi; semua angka regulasi tetap seperti PRD 10. Diputuskan pemilik proyek pada 2026-12-21 (mengikuti rekomendasi praktik terbaik).
+40. **Transisi status periode (PRD 13.4, 16):**
+    - **`If-Match` wajib pada ketiga transisi.** PRD hanya menyebutnya untuk `publish`, tetapi `reopen` dan `archive` juga mengubah baris periode yang punya `@Version`. Tanpa `If-Match`: 428; versi basi: 409 `VERSION_CONFLICT`. Versi diperiksa lebih dulu, baru transisinya; transisi di luar PRD 16 dijawab 409 `STATE_TRANSITION_INVALID`.
+    - **Kunci tulis periode** (`PESSIMISTIC_WRITE`) diambil oleh ketiga transisi, sehingga transisi menunggu penulisan penugasan yang memegang kunci baca dan memvalidasi keadaan sesudahnya (PRD 15.1).
+    - **`reopen` mengosongkan `published_at` dan `published_by`.** Penerbitan terakhir tetap tercatat di audit `PERIOD_PUBLISHED`. Alasan reopen (5 sampai 200 karakter) dicatat di `after` audit `PERIOD_REOPENED`.
+    - **`PERIOD_HAS_ERRORS` hanya memuat pelanggaran penghalang:** `ERROR`, ditambah `COMPLEMENT_INCOMPLETE` bila `publish.require-full-complement` aktif. `WARNING` lain tidak disertakan karena tidak menghalangi.
+    - **Idempotensi `publish`:** `request_hash` dihitung dari metode, jalur, dan versi `If-Match`, karena permintaan ini tidak punya body.
+    - **`published_at`** dipotong ke mikrodetik (presisi `timestamptz`). `publishedAtEpoch` pada `dedup_key` `ROSTER_PUBLISHED` memakai detik epoch.
+41. **`GET /roster-periods/{id}/summary`** berbentuk `{ periodId, status, pairings, slots: { required, filled }, errors, warnings, crew: [ { crewMemberId, employeeNo, fullName, assignments, flightMinutes } ] }`. PRD tidak memberi contoh.
+    - `pairings` dan `slots` hanya menghitung pairing `ACTIVE`.
+    - `errors` dan `warnings` sama dengan `GET /violations` tanpa filter.
+    - `flightMinutes` adalah jam blok leg yang berangkat di dalam tanggal periode (zona kalender).
+    - `crew` hanya memuat kru yang punya penugasan, urut `employeeNo`.
+42. **`changeReason` pada periode `PUBLISHED` mengikuti tabel galat PRD 12:**
+    - Tidak dikirim atau hanya spasi: 409 `PERIOD_NOT_EDITABLE`.
+    - Dikirim tetapi kurang dari 5 atau lebih dari 200 karakter: 400 `VALIDATION_FAILED`.
+    - M2 menjawab keduanya 400; perilaku ini diubah di M4.
+43. **Notifikasi `ASSIGNMENT_CHANGED` (PRD 18.2):**
+    - **Penerima:** pembuatan memberi tahu kru baru; penggantian memberi tahu kru lama ("dibatalkan") dan kru baru ("ditugaskan"); penghapusan memberi tahu kru lama. Penggantian ke kru yang sama tidak mengirim notifikasi.
+    - **Isi:** judul dan isi menyebut kode pairing, posisi, tanggal mulai pairing (zona kalender), dan alasan perubahan. `payload` berisi `change`, `pairingId`, `periodId`, dan `assignmentId`.
+    - Kru tanpa akun dilewati.
+44. **Endpoint notifikasi (PRD 13.11):**
+    - Menandai dibaca tidak menulis audit: tidak ada di daftar aksi PRD 15.2, dan itu status milik pengguna, bukan data bisnis.
+    - `POST /notifications/{id}/read` aman diulang, dan waktu baca pertama dipertahankan. Notifikasi milik pengguna lain dijawab 404.
+    - Daftar selalu terbaru dulu; parameter `sort` ditolak.
+45. **`/me/schedule` dan `/me/limits` memuat periode `PUBLISHED` dan `ARCHIVED`.** PRD 13.6 menyebut `PUBLISHED`. Namun arsip adalah periode yang sudah terbit lalu dibekukan, dan jam terbangnya tetap dihitung untuk batas bulan dan tahun. Tanpa arsip, sisa jam kru akan terlihat lebih besar dari kenyataan. Daftar dan detail periode untuk kru tetap hanya `PUBLISHED` (PRD 13.4).
+46. **Akses jadwal per kru:**
+    - **Rentang jadwal:**
+      - `from` dan `to` paling panjang 92 hari; lebih dari itu `VALIDATION_FAILED`.
+      - Tanpa keduanya, rentangnya bulan berjalan di zona kalender.
+      - Hanya `from`: sampai akhir bulan `from`.
+      - Hanya `to`: dari awal bulan `to`.
+    - **Kru di `/crew-members/{id}/schedule` dan `/limits`.** PRD 13.6 menulis peran A dan S, tetapi tes keamanan wajib PRD 14 butir 4 meminta kru yang membuka jadwal kru lain mendapat 404, bukan 403. Mengikuti pola M1 (kualifikasi, kredensial, absensi):
+      - kru boleh memanggil kedua endpoint ini;
+      - untuk dirinya sendiri hasilnya sama dengan `/me` (hanya periode terbit);
+      - untuk kru lain jawabannya 404.
+47. **`/limits` mengembalikan empat batas R01 sampai R04**, termasuk `FLIGHT_TIME_24H` yang tidak ada di contoh PRD. Angkanya dihitung `FlightTimeLimits`, kalkulator yang sama dengan yang dipakai aturan:
+    - Jendela 24 jam dan 7 hari berakhir di akhir hari `asOf`, dihitung dengan irisan.
+    - Bulan dan tahun kalender dihitung menurut jam berangkat, termasuk penerbangan yang dijadwalkan setelah `asOf`, sama seperti R03 dan R04. Tahun ditambah baseline.
+    - `remainingMinutes` bisa negatif bila batas terlampaui.
+    - Label berbahasa Indonesia dari `messages_id.properties`.
 
 ## Keputusan pendukung (bukan penyimpangan)
 
 - **Aturan ArchUnit hidup di test jar `roster-rules`** (`com.aerodemo.roster.architecture.ArchitectureRules`) dan dipakai ulang oleh `roster-api` dan `roster-solver`. Mekanisme test jar ini nanti juga dipakai untuk builder PRD 20 (`CrewBuilder`, `SnapshotBuilder`, dan seterusnya).
 - **Tiap aturan punya tes negatif dengan kelas fixture pelanggar** (`ArchitectureRulesTest`). Selama modul masih kosong, aturan memakai `allowEmptyShould(true)`, jadi tes negatif inilah yang membuktikan aturan benar-benar menangkap pelanggaran.
 - **Flyway aktif di API dan solver.** Advisory lock PostgreSQL membuat migrasi bersamaan aman, sehingga urutan start keduanya tidak penting dan solver tidak gagal `ddl-auto=validate` karena skema belum ada.
+- **Tes penerbitan di M4** memakai dua cara:
+  - **`cancelUnfilledPairings()`:** membatalkan pairing yang belum penuh lewat SQL, sehingga seed 2027-01 bisa terbit tanpa solver.
+  - **`PublishConcurrencyIT`:** memegang `SELECT ... FOR SHARE` pada baris periode di transaksi lain, sama seperti penulisan penugasan. Dengan begitu, penantian penerbitan diuji secara deterministik.

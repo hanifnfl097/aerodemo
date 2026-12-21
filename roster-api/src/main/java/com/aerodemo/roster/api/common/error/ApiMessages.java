@@ -43,6 +43,15 @@ public class ApiMessages {
     return result;
   }
 
+  /** Text of {@code key} with named placeholders filled; fails on an unknown key. */
+  public String text(String key, Map<String, ?> attributes) {
+    String result = source.getMessage(key, null, INDONESIAN);
+    for (Map.Entry<String, ?> attribute : attributes.entrySet()) {
+      result = result.replace("{" + attribute.getKey() + "}", String.valueOf(attribute.getValue()));
+    }
+    return result;
+  }
+
   public String issue(String key) {
     return issue(key, Map.of());
   }

@@ -189,7 +189,10 @@ class AssignmentIT extends RosterFixtures {
         .andExpect(status().isNotFound());
   }
 
-  /** PRD 13.5 step 2: PUBLISHED needs a reason, ARCHIVED takes nothing. */
+  /**
+   * PRD 13.5 step 2 and PRD 12: PUBLISHED without a reason is PERIOD_NOT_EDITABLE, with a too short
+   * one VALIDATION_FAILED; ARCHIVED takes nothing.
+   */
   @Test
   void publishedPeriodNeedsAChangeReasonThatIsAudited() throws Exception {
     UUID pairing = pairingId("P2701-T1-1");
@@ -197,7 +200,15 @@ class AssignmentIT extends RosterFixtures {
     setPeriodStatus("PUBLISHED");
 
     Map<String, Object> body = assignmentBody(pairing, crewId("AD-1007"), "FIRST_OFFICER", 1);
-    expectInvalid(body, "changeReason");
+    mockMvc
+        .perform(withJson(as(SCHEDULER, post("/api/v1/assignments")), body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PERIOD_NOT_EDITABLE"));
+    body.put("changeReason", "        ");
+    mockMvc
+        .perform(withJson(as(SCHEDULER, post("/api/v1/assignments")), body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PERIOD_NOT_EDITABLE"));
     body.put("changeReason", "abc");
     expectInvalid(body, "changeReason");
     body.put("changeReason", "Kru semula sakit");
@@ -217,6 +228,13 @@ class AssignmentIT extends RosterFixtures {
     mockMvc
         .perform(
             as(SCHEDULER, delete("/api/v1/assignments/" + existing))
+                .header(HttpHeaders.IF_MATCH, "\"0\""))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PERIOD_NOT_EDITABLE"));
+    mockMvc
+        .perform(
+            as(SCHEDULER, delete("/api/v1/assignments/" + existing))
+                .param("changeReason", "abc")
                 .header(HttpHeaders.IF_MATCH, "\"0\""))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.details[0].field").value("changeReason"));

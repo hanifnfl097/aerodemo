@@ -1,5 +1,6 @@
 package com.aerodemo.roster.persistence.rules;
 
+import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.rules.Absence;
 import com.aerodemo.roster.rules.AbsenceType;
 import com.aerodemo.roster.rules.Assignment;
@@ -114,6 +115,48 @@ public class RuleInputLoader {
               UUID.class));
     }
 
+    return snapshot(crewIds, pairingIds, assignments);
+  }
+
+  /**
+   * Snapshot of some crew members over any window (PRD 13.6 schedule and limits): their assignments
+   * whose span overlaps {@code [from, to)} in active pairings of periods with one of the given
+   * statuses, with those pairings. Same fixed number of queries as {@link #load}.
+   */
+  @Transactional(readOnly = true)
+  public RosterSnapshot loadForCrew(
+      Collection<UUID> crewIds, Instant from, Instant to, Collection<PeriodStatus> statuses) {
+    if (crewIds.isEmpty() || statuses.isEmpty()) {
+      return snapshot(Set.of(), Set.of(), List.of());
+    }
+    MapSqlParameterSource params =
+        new MapSqlParameterSource()
+            .addValue("crew", crewIds)
+            .addValue("from", Timestamp.from(from))
+            .addValue("to", Timestamp.from(to))
+            .addValue("statuses", statuses.stream().map(Enum::name).toList());
+    List<Assignment> assignments =
+        jdbc.query(
+            "select a.id, a.pairing_id, a.crew_member_id, a.position, a.slot_no from assignments a"
+                + " join pairings p on p.id = a.pairing_id and p.status = 'ACTIVE'"
+                + " join roster_periods r on r.id = p.roster_period_id and r.status in (:statuses)"
+                + " where a.crew_member_id in (:crew) and a.span_end > :from and a.span_start < :to"
+                + " order by a.span_start, a.id",
+            params,
+            (rs, i) ->
+                new Assignment(
+                    rs.getObject("id", UUID.class),
+                    rs.getObject("pairing_id", UUID.class),
+                    rs.getObject("crew_member_id", UUID.class),
+                    Position.valueOf(rs.getString("position")),
+                    rs.getInt("slot_no")));
+    Set<UUID> pairingIds = new LinkedHashSet<>();
+    assignments.forEach(a -> pairingIds.add(a.pairingId()));
+    return snapshot(new LinkedHashSet<>(crewIds), pairingIds, assignments);
+  }
+
+  private RosterSnapshot snapshot(
+      Set<UUID> crewIds, Set<UUID> pairingIds, List<Assignment> assignments) {
     return new RosterSnapshot(
         loadCrew(crewIds),
         loadPairings(pairingIds),

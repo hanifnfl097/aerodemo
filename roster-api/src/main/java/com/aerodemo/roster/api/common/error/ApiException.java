@@ -43,6 +43,11 @@ public class ApiException extends RuntimeException {
     return of(ErrorCode.PERIOD_NOT_EDITABLE);
   }
 
+  /** A status change that PRD 16 does not allow. */
+  public static ApiException stateTransitionInvalid() {
+    return of(ErrorCode.STATE_TRANSITION_INVALID);
+  }
+
   public static ApiException versionConflict(long currentVersion) {
     return new ApiException(ErrorCode.VERSION_CONFLICT, List.of(), List.of(), currentVersion);
   }

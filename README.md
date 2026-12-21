@@ -2,7 +2,7 @@
 
 Crew Roster Manager adalah backend REST API untuk menyusun, memvalidasi, dan menerbitkan roster bulanan pilot dan awak kabin maskapai fiktif **AeroDemo Airways**. Nilai utamanya ada di rule engine: setiap pelanggaran batas jam terbang, jam tugas, dan istirahat dijelaskan dalam satu kalimat yang menyebut aturan, angka batas, dan kru yang terlibat. Proyek ini adalah demo portofolio dengan data fiktif, bukan alat operasional maskapai.
 
-> **Status:** fase 1, milestone M3 (rule engine R01 sampai R14 dan validasi). Setiap penugasan, perubahan leg, dan perubahan penerbangan diperiksa rule engine; validasi seluruh periode tersedia lewat `GET /roster-periods/{id}/violations`. Penerbitan periode dan solver menyusul di milestone berikutnya. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
+> **Status:** fase 1, milestone M4 (jadwal, batas jam, penerbitan, dan notifikasi). Setiap penugasan, perubahan leg, dan perubahan penerbangan diperiksa rule engine. Periode bisa diterbitkan, dibuka kembali, dan diarsipkan. Kru melihat jadwal dan sisa batas jamnya, dan menerima notifikasi saat roster terbit atau penugasannya berubah. Solver, cuti, dan tukar jadwal menyusul di milestone berikutnya. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
 
 ## Skenario demo
 
@@ -75,10 +75,12 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `users` | `GET, POST /users`, `GET, PATCH /users/{id}` | ADMIN |
 | `reference` | `/airports`, `/aircraft-types`, `PUT /aircraft-types/{id}/complements` | Baca: semua. Ubah: ADMIN |
 | `crew` | `/crew-members`, beserta `/qualifications`, `/credentials`, `/absences` | ADMIN ubah, SCHEDULER baca, CREW hanya data sendiri. Absensi: ADMIN dan SCHEDULER |
-| `roster-periods` | `GET, POST /roster-periods`, `GET /roster-periods/{id}`, `GET /roster-periods/{id}/violations` | ADMIN dan SCHEDULER; CREW hanya periode `PUBLISHED` (violations: ADMIN dan SCHEDULER) |
+| `roster-periods` | `GET, POST /roster-periods`, `GET /roster-periods/{id}`, `GET /roster-periods/{id}/violations`, `GET /roster-periods/{id}/summary`, `POST /roster-periods/{id}/publish`, `/reopen`, `/archive` | ADMIN dan SCHEDULER; CREW hanya periode `PUBLISHED`. violations dan summary: ADMIN dan SCHEDULER. publish: SCHEDULER; reopen: ADMIN; archive: ADMIN dan SCHEDULER |
 | `flights` | `GET, POST /flights`, `GET, PUT, DELETE /flights/{id}` | ADMIN dan SCHEDULER |
 | `pairings` | `GET, POST /pairings`, `GET, DELETE /pairings/{id}`, `PUT /pairings/{id}/legs`, `GET /pairings/{id}/candidates` | ADMIN dan SCHEDULER ubah; CREW hanya membaca pairing miliknya di periode `PUBLISHED`. Kandidat: SCHEDULER |
 | `assignments` | `GET, POST /assignments`, `POST /assignments/validate`, `PUT, DELETE /assignments/{id}` | SCHEDULER (baca: juga ADMIN) |
+| `schedule` | `GET /me/schedule`, `GET /me/limits`, `GET /crew-members/{id}/schedule`, `GET /crew-members/{id}/limits` | `/me`: CREW, periode terbit saja. Per kru: ADMIN dan SCHEDULER (semua periode); CREW hanya dirinya sendiri |
+| `notifications` | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` | Semua pengguna, hanya notifikasi miliknya |
 | `audit` | `GET /audit-events`, `GET /audit-events/{id}` | ADMIN dan SCHEDULER |
 
 Konvensi (PRD 12):
@@ -89,7 +91,9 @@ Konvensi (PRD 12):
 - Setiap sumber daya yang bisa diubah mengirim `ETag: "<version>"`. PUT, PATCH, dan DELETE wajib menyertakan `If-Match: "<version>"`; tanpa header dibalas 428, versi basi dibalas 409.
 - Header `X-Request-Id` diteruskan atau dibuat, lalu dikembalikan di respons.
 - Body lebih dari 1 MB dibalas 413 `PAYLOAD_TOO_LARGE`.
-- `POST /assignments` menerima header `Idempotency-Key` (maksimal 80 karakter). Permintaan ulang dengan kunci dan isi yang sama mengembalikan respons tersimpan beserta header `Idempotent-Replayed: true`; kunci yang sama dengan isi berbeda dibalas 422 `IDEMPOTENCY_KEY_REUSED`. Kunci berlaku 24 jam.
+- Status periode mengikuti PRD 16: `DRAFT` ke `PUBLISHED` (publish), `PUBLISHED` ke `DRAFT` (reopen, wajib `reason`), dan `PUBLISHED` ke `ARCHIVED` (archive). Ketiganya wajib `If-Match`; transisi lain dibalas 409 `STATE_TRANSITION_INVALID`. Penerbitan ditolak 422 `PERIOD_HAS_ERRORS` bila ada `ERROR` atau, dengan `publish.require-full-complement: true`, kursi yang belum terisi. Daftar penghalangnya ada di `violations`.
+- Perubahan penugasan pada periode `PUBLISHED` wajib `changeReason`: tanpa alasan dibalas 409 `PERIOD_NOT_EDITABLE`, dan alasan kurang dari 5 karakter dibalas 400. Perubahan yang lolos mengirim notifikasi `ASSIGNMENT_CHANGED` ke kru sebelum dan sesudah perubahan.
+- `POST /assignments` dan `POST /roster-periods/{id}/publish` menerima header `Idempotency-Key` (maksimal 80 karakter). Permintaan ulang dengan kunci dan isi yang sama mengembalikan respons tersimpan beserta header `Idempotent-Replayed: true`; kunci yang sama dengan isi berbeda dibalas 422 `IDEMPOTENCY_KEY_REUSED`. Kunci berlaku 24 jam.
 - Setiap operasi tulis yang berhasil menambah tepat satu baris di jejak audit (`GET /audit-events`), termasuk login berhasil dan gagal.
 
 **Mencoba di Swagger UI**
@@ -99,6 +103,18 @@ Konvensi (PRD 12):
 3. Salin `accessToken` dari respons, klik **Authorize**, lalu tempel token itu.
 4. Coba `GET /api/v1/crew-members`, lalu `GET /api/v1/auth/me`.
 5. Saat access token kedaluwarsa setelah 15 menit, pakai `POST /api/v1/auth/refresh` dengan `refreshToken` dari langkah 2.
+
+**Contoh alur M4: menerbitkan periode dan melihat jadwal kru**
+
+1. `GET /api/v1/roster-periods/<id>/summary` sebagai `scheduler1`: jumlah pairing, kursi yang dibutuhkan dan terisi, jumlah `ERROR` dan `WARNING`, serta jam terbang tiap kru.
+2. `POST /api/v1/roster-periods/<id>/publish` dengan `If-Match` dari `ETag` periode: seed 2027-01 sengaja ditolak 422 `PERIOD_HAS_ERRORS`, karena 37 pairing masih punya kursi kosong (`COMPLEMENT_INCOMPLETE`). Solver di M5 akan mengisinya.
+3. Untuk mencoba penerbitan sekarang, buat periode baru (misalnya `2027-02`), lalu tambahkan penerbangan dan satu pairing yang semua kursinya terisi. Penerbitannya akan 200, dan tiap kru yang bertugas menerima notifikasi `ROSTER_PUBLISHED`.
+4. Login sebagai kru itu (misalnya `ad-1001`):
+    - `GET /api/v1/me/schedule?from=2027-02-01&to=2027-02-28`: pairing, duty (lapor, bebas tugas, FDP, jam terbang), leg, dan absensi.
+    - `GET /api/v1/me/limits?asOf=2027-02-10`: sisa jam terbang 24 jam, 7 hari, bulan, dan tahun.
+    - `GET /api/v1/notifications?unread=true`: notifikasi yang belum dibaca.
+5. `GET /api/v1/crew-members/<AD-1003>/limits?asOf=2027-01-08` sebagai scheduler: batas jam yang menghitung periode `DRAFT` juga.
+6. Ubah penugasan pada periode `PUBLISHED` dengan `changeReason`, misalnya `"Kru semula sakit"`. Kru lama dan kru baru masing-masing menerima `ASSIGNMENT_CHANGED`.
 
 **Contoh alur M3: melihat penjelasan pelanggaran**
 
