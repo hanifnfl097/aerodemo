@@ -1,5 +1,6 @@
 package com.aerodemo.roster.api.period;
 
+import com.aerodemo.roster.api.common.error.ViolationResponse;
 import com.aerodemo.roster.api.common.web.ETags;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.persistence.roster.RosterPeriod;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /** Bodies of the {@code roster-periods} endpoints (PRD 13.4, columns of PRD 7.4). */
@@ -46,4 +48,10 @@ public final class PeriodDtos {
           p.getVersion());
     }
   }
+
+  /** Whole-period validation (PRD 13.3): counts of the listed violations, then the list. */
+  public record PeriodViolationsResponse(
+      @Schema(example = "0") int errors,
+      @Schema(example = "37") int warnings,
+      List<ViolationResponse> violations) {}
 }

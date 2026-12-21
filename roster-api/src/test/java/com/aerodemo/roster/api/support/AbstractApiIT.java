@@ -66,6 +66,11 @@ public abstract class AbstractApiIT {
     clock.reset();
     rateLimitFilter.reset();
     tokens.clear();
+    seedDemoData(seeder);
+  }
+
+  /** Seeds the demo data with the context's rule settings; see the override for other limits. */
+  protected void seedDemoData(DemoDataSeeder seeder) {
     seeder.seed();
   }
 

@@ -4,7 +4,11 @@ import static com.aerodemo.roster.persistence.demo.DemoDataConstants.PERIOD_END;
 import static com.aerodemo.roster.persistence.demo.DemoDataConstants.PERIOD_START;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aerodemo.roster.persistence.rules.RuleInputLoader;
+import com.aerodemo.roster.persistence.rules.RuleSettings;
 import com.aerodemo.roster.rules.PairingLegRules;
+import com.aerodemo.roster.rules.Severity;
+import com.aerodemo.roster.rules.ValidationReport;
 import com.aerodemo.roster.testsupport.DatabaseCleaner;
 import com.aerodemo.roster.testsupport.persistence.PersistenceIntegrationTest;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +23,7 @@ import java.time.ZonedDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,8 +31,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * PRD 19, stages 1 and 2: the demo seed is complete, deterministic, holds the crew data of T3 to T5
- * and the 59 pairings of period 2027-01 including the 23 golden-scenario pairings.
+ * PRD 19, stages 1 to 3: the demo seed is complete, deterministic, holds the crew data of T3 to T5,
+ * the 59 pairings of period 2027-01 including the 23 golden-scenario pairings, and initial
+ * assignments that leave the period in the documented starting state.
  */
 @PersistenceIntegrationTest
 class DemoDataSeederIT {
@@ -87,6 +93,13 @@ class DemoDataSeederIT {
           join pairing_legs l on l.pairing_id = p.id
           join flights f on f.id = l.flight_id
           order by p.code, l.leg_no
+          """,
+          """
+          select p.code, a.position, a.slot_no, c.employee_no, a.source, a.span_start, a.span_end
+          from assignments a
+          join pairings p on p.id = a.pairing_id
+          join crew_members c on c.id = a.crew_member_id
+          order by p.code, a.position, a.slot_no
           """);
 
   /** The two limits of PRD 7.4 at their documented defaults. */
@@ -94,6 +107,8 @@ class DemoDataSeederIT {
       new PairingLegRules.Limits(Duration.ofMinutes(30), Duration.ofHours(10));
 
   @Autowired DemoDataSeeder seeder;
+  @Autowired RuleInputLoader loader;
+  @Autowired RuleSettings rules;
   @Autowired JdbcTemplate jdbc;
   @Autowired DatabaseCleaner cleaner;
 
@@ -118,7 +133,103 @@ class DemoDataSeederIT {
     assertThat(count("pairings")).isEqualTo(DemoDataConstants.PAIRINGS).isEqualTo(59);
     assertThat(count("flights")).isEqualTo(DemoDataConstants.FLIGHTS);
     assertThat(count("pairing_legs")).isEqualTo(DemoDataConstants.FLIGHTS);
-    assertThat(count("assignments")).isZero();
+    assertThat(count("assignments"))
+        .isEqualTo(DemoDataConstants.ASSIGNMENTS)
+        .isEqualTo(22 * 6 + 14);
+  }
+
+  /**
+   * PRD 19 "Keadaan awal": validating the whole period finds no ERROR; the only warnings are the
+   * near-limit week of the T1 captain and the pairings left without crew.
+   */
+  @Test
+  void initialRosterHoldsNoErrorAndOnlyTheDocumentedWarnings() {
+    seeder.seed();
+
+    ValidationReport report = validatePeriod();
+
+    assertThat(report.violations()).noneMatch(v -> v.severity() == Severity.ERROR);
+    assertThat(report.violations())
+        .allMatch(
+            v ->
+                v.code().equals("COMPLEMENT_INCOMPLETE")
+                    || (v.code().equals("LIMIT_NEARLY_REACHED")
+                        && DemoDataConstants.T1_CREW.equals(v.employeeNo())));
+    assertThat(report.violations())
+        .anyMatch(
+            v -> v.code().equals("LIMIT_NEARLY_REACHED") && v.params().get("ruleId").equals("R02"));
+  }
+
+  /** Filled regular pairings are complete; every other pairing reports its missing seats. */
+  @Test
+  void onlyTheUnfilledPairingsAreIncomplete() {
+    seeder.seed();
+
+    List<String> incomplete =
+        validatePeriod().violations().stream()
+            .filter(v -> v.code().equals("COMPLEMENT_INCOMPLETE"))
+            .map(v -> v.params().get("pairing"))
+            .distinct()
+            .toList();
+
+    assertThat(incomplete)
+        .hasSize(DemoDataConstants.PAIRINGS - DemoDataConstants.FILLED_REGULAR_PAIRINGS);
+    for (int index = 0; index < DemoDataConstants.REGULAR_PAIRINGS; index++) {
+      String code = String.format(DemoDataConstants.REGULAR_CODE_FORMAT, index + 1);
+      assertThat(incomplete.contains(code))
+          .as(code)
+          .isNotEqualTo(DemoDataConstants.filledAtStart(index));
+    }
+  }
+
+  /** Scenario crew hold their set-up assignments only; the pairings under test stay open. */
+  @Test
+  void scenarioCrewHoldOnlyTheirSetUpAssignments() {
+    seeder.seed();
+
+    List<String> scenarioRows =
+        jdbc.queryForList(
+            """
+            select p.code || ' ' || c.employee_no || ' ' || a.position
+            from assignments a
+            join pairings p on p.id = a.pairing_id
+            join crew_members c on c.id = a.crew_member_id
+            where c.employee_no in ('AD-1001', 'AD-1003', 'AD-1007', 'AD-1009', 'AD-1010',
+                                    'AD-1015', 'AD-1017')
+               or p.code like 'P2701-T%'
+            """,
+            String.class);
+
+    assertThat(scenarioRows)
+        .containsExactlyInAnyOrderElementsOf(
+            DemoDataConstants.SCENARIO_ASSIGNMENTS.stream()
+                .map(a -> a.pairingCode() + " " + a.employeeNo() + " " + a.position())
+                .toList());
+  }
+
+  @Test
+  void assignmentsCopyThePairingSpan() {
+    seeder.seed();
+
+    assertThat(
+            jdbc.queryForObject(
+                """
+                select count(*) from assignments a join pairings p on p.id = a.pairing_id
+                where a.span_start <> p.span_start or a.span_end <> p.span_end
+                """,
+                Integer.class))
+        .isZero();
+  }
+
+  private ValidationReport validatePeriod() {
+    UUID periodId = jdbc.queryForObject("select id from roster_periods", UUID.class);
+    return rules
+        .engine()
+        .validate(
+            loader.load(periodId, Set.of(), Set.of(), rules.zone()),
+            rules.config(),
+            rules.zone(),
+            Set.of());
   }
 
   @Test

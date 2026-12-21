@@ -2,7 +2,7 @@
 
 Crew Roster Manager adalah backend REST API untuk menyusun, memvalidasi, dan menerbitkan roster bulanan pilot dan awak kabin maskapai fiktif **AeroDemo Airways**. Nilai utamanya ada di rule engine: setiap pelanggaran batas jam terbang, jam tugas, dan istirahat dijelaskan dalam satu kalimat yang menyebut aturan, angka batas, dan kru yang terlibat. Proyek ini adalah demo portofolio dengan data fiktif, bukan alat operasional maskapai.
 
-> **Status:** fase 1, milestone M2 (periode, penerbangan, pairing, penugasan manual, audit). Aturan jam terbang, FDP, dan istirahat belum ada: penugasan di M2 hanya diperiksa posisi, slot, dan tumpang tindih waktu. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
+> **Status:** fase 1, milestone M3 (rule engine R01 sampai R14 dan validasi). Setiap penugasan, perubahan leg, dan perubahan penerbangan diperiksa rule engine; validasi seluruh periode tersedia lewat `GET /roster-periods/{id}/violations`. Penerbitan periode dan solver menyusul di milestone berikutnya. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
 
 ## Skenario demo
 
@@ -42,9 +42,28 @@ docker compose -f docker/compose.yaml up -d postgres
 
 ## Aturan yang diterapkan
 
-_Diisi di M3._ Aturan R01 sampai R14 mengikuti CASR Part 121 dan kerangka ICAO Annex 6 Part I.
+Aturan R01 sampai R14 mengikuti CASR Part 121 dan kerangka ICAO Annex 6 Part I. Rule engine ada di modul `roster-rules` (Java murni); setiap pelanggaran dijelaskan dalam bahasa Indonesia dari `messages_id.properties` modul itu.
 
 > **Peringatan:** angka batas aturan diambil dari sumber sekunder dan **belum dicocokkan dengan teks regulasi resmi, serta belum ditinjau pilot**. Semua angka hidup di konfigurasi `roster.rules.*` (PRD bagian 10), sehingga bisa dikoreksi tanpa mengubah kode.
+
+| Aturan | Kode | Berlaku untuk | Nilai bawaan | Konfigurasi | Rujukan |
+| --- | --- | --- | --- | --- | --- |
+| R01 | `FLIGHT_TIME_24H_EXCEEDED` | Kokpit | 9 jam terbang per 24 jam bergulir | `flight-time.max-24h` | CASR 121.481(a) |
+| R02 | `FLIGHT_TIME_7D_EXCEEDED` | Kokpit | 30 jam per 7 hari bergulir (atau minggu kalender) | `flight-time.max-7d`, `week-mode` | CASR 121.481(b) |
+| R03 | `FLIGHT_TIME_MONTH_EXCEEDED` | Kokpit | 110 jam per bulan kalender | `flight-time.max-calendar-month` | CASR 121.481(b) |
+| R04 | `FLIGHT_TIME_YEAR_EXCEEDED` | Kokpit | 1.050 jam per tahun kalender, termasuk jam awal tahun | `flight-time.max-calendar-year` | CASR 121.481(b) |
+| R05 | `FDP_EXCEEDED` | Semua | 14 jam per duty, dari lapor sampai bebas tugas | `fdp.max` | CASR 121.472(a), 121.467(b) |
+| R06 | `REST_TOO_SHORT` | Semua | Kokpit 9 jam, kabin 8 jam | `rest.min-cockpit`, `rest.min-cabin` | CASR 121 Subpart Q |
+| R07 | `REDUCED_REST_USED`, `COMPENSATORY_REST_MISSING` | Kabin | Istirahat 8 sampai kurang dari 9 jam wajib disusul istirahat 10 jam | `rest.standard-cabin`, `rest.compensatory-cabin` | CASR 121 Subpart Q |
+| R08 | `WEEKLY_REST_MISSING` | Semua | 24 jam bebas tugas berturut-turut dalam tiap 7 hari kalender | `weekly-free.*` | CASR 121.471(a), 121.467(b)(13) |
+| R09 | `QUALIFICATION_MISSING` | Semua | Type rating berlaku pada tanggal tiap leg | - | Kebijakan operasional demo |
+| R10 | `CREDENTIAL_EXPIRED`, `CREDENTIAL_EXPIRING_SOON` | Semua | Kredensial wajib berlaku sepanjang pairing; peringatan 30 hari | `credentials.*` | Kebijakan operasional demo |
+| R11 | `ABSENCE_CONFLICT` | Semua | Tidak ada tugas pada hari absensi | - | Kebijakan operasional demo |
+| R12 | `ASSIGNMENT_OVERLAP` | Semua | Tidak ada dua pairing yang waktunya berimpit | - | Kebijakan operasional demo |
+| R13 | `CREW_INACTIVE`, `POSITION_MISMATCH`, `BASE_MISMATCH` | Semua | Kru aktif, posisi sesuai, base sama dengan pairing | - | Kebijakan operasional demo |
+| R14 | `COMPLEMENT_INCOMPLETE`, `SLOT_OUT_OF_RANGE` | Per pairing | Slot sesuai komplemen tipe pesawat | `publish.require-full-complement` | Kebijakan operasional demo |
+
+Lapor duty: kokpit 60 menit dan kabin 75 menit sebelum berangkat; bebas tugas 30 menit sesudah tiba (`roster.duty.*`). `LIMIT_NEARLY_REACHED` (WARNING) muncul untuk R02 sampai R04 bila total melewati 90 persen batas (`warn-threshold-percent`). Batas bulan dan tahun kalender dihitung dalam zona `roster.calendar-zone` (Asia/Jakarta).
 
 ## API
 
@@ -56,7 +75,7 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `users` | `GET, POST /users`, `GET, PATCH /users/{id}` | ADMIN |
 | `reference` | `/airports`, `/aircraft-types`, `PUT /aircraft-types/{id}/complements` | Baca: semua. Ubah: ADMIN |
 | `crew` | `/crew-members`, beserta `/qualifications`, `/credentials`, `/absences` | ADMIN ubah, SCHEDULER baca, CREW hanya data sendiri. Absensi: ADMIN dan SCHEDULER |
-| `roster-periods` | `GET, POST /roster-periods`, `GET /roster-periods/{id}` | ADMIN dan SCHEDULER; CREW hanya periode `PUBLISHED` |
+| `roster-periods` | `GET, POST /roster-periods`, `GET /roster-periods/{id}`, `GET /roster-periods/{id}/violations` | ADMIN dan SCHEDULER; CREW hanya periode `PUBLISHED` (violations: ADMIN dan SCHEDULER) |
 | `flights` | `GET, POST /flights`, `GET, PUT, DELETE /flights/{id}` | ADMIN dan SCHEDULER |
 | `pairings` | `GET, POST /pairings`, `GET, DELETE /pairings/{id}`, `PUT /pairings/{id}/legs`, `GET /pairings/{id}/candidates` | ADMIN dan SCHEDULER ubah; CREW hanya membaca pairing miliknya di periode `PUBLISHED`. Kandidat: SCHEDULER |
 | `assignments` | `GET, POST /assignments`, `POST /assignments/validate`, `PUT, DELETE /assignments/{id}` | SCHEDULER (baca: juga ADMIN) |
@@ -64,6 +83,8 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 
 Konvensi (PRD 12):
 - Galat selalu berbentuk `{ status, code, message, requestId, timestamp, details?, violations?, currentVersion? }`, dengan pesan berbahasa Indonesia. `violations` memuat pelanggaran aturan beserta penjelasannya (`ASSIGNMENT_REJECTED`, `PAIRING_INVALID`).
+- Satu pelanggaran berbentuk `{ code, severity, ruleId, crew: { id, employeeNo, fullName }, assignmentIds, pairingIds, windowStart, windowEnd, actual, limit, unit, message }`. `actual` dan `limit` berupa jam desimal bila `unit` = `HOURS`; bagian yang kosong tidak dikirim.
+- `POST /assignments` dan `PUT /assignments/{id}` yang lolos membalas `warnings[]` berisi pelanggaran `WARNING`. `GET /pairings/{id}/candidates` mengisi `eligible`, `errorCount`, `warningCount`, dan `topViolation` dari dry-run rule engine. Urutannya: yang layak dulu, lalu kokpit menurut sisa batas jam terkecil (7 hari, bulan, tahun) dari yang terbanyak, lalu `employeeNo`.
 - Daftar memakai `?page=0&size=20&sort=kolom,asc`, dengan `size` maksimal 200.
 - Setiap sumber daya yang bisa diubah mengirim `ETag: "<version>"`. PUT, PATCH, dan DELETE wajib menyertakan `If-Match: "<version>"`; tanpa header dibalas 428, versi basi dibalas 409.
 - Header `X-Request-Id` diteruskan atau dibuat, lalu dikembalikan di respons.
@@ -78,6 +99,12 @@ Konvensi (PRD 12):
 3. Salin `accessToken` dari respons, klik **Authorize**, lalu tempel token itu.
 4. Coba `GET /api/v1/crew-members`, lalu `GET /api/v1/auth/me`.
 5. Saat access token kedaluwarsa setelah 15 menit, pakai `POST /api/v1/auth/refresh` dengan `refreshToken` dari langkah 2.
+
+**Contoh alur M3: melihat penjelasan pelanggaran**
+
+1. `GET /api/v1/roster-periods/<id>/violations`: keadaan awal seed tanpa `ERROR`. `WARNING`-nya hanya `LIMIT_NEARLY_REACHED` untuk AD-1003 dan `COMPLEMENT_INCOMPLETE` untuk slot kosong. Filter: `?severity=`, `?crewMemberId=`, `?code=`.
+2. `POST /api/v1/assignments/validate` dengan pairing `P2701-T1-6`, kru AD-1003, posisi `CAPTAIN`, slot 1: `allowed=false`, `FLIGHT_TIME_7D_EXCEEDED`, `actual` 31,5, dan `limit` 30, beserta kalimat penjelasannya.
+3. Skenario lain dari PRD 19: `T2-B` untuk AD-1017 (istirahat kabin dikurangi tanpa kompensasi), `T3-A` atau `T3-B` untuk AD-1007 (medical), `T4-1` untuk AD-1009 (cuti), `T5-1` untuk AD-1010 (type rating), `T7-1` untuk siapa pun (FDP), dan `T8-7` untuk AD-1015 (istirahat mingguan).
 
 **Contoh alur M2: menugaskan kru ke pairing**
 
@@ -98,9 +125,11 @@ Konvensi (PRD 12):
 | `scheduler1`, `scheduler2` | SCHEDULER | Dua akun untuk mencoba edit bersamaan (409) |
 | `ad-1001` sampai `ad-1030` | CREW | Satu akun per kru. AD-1001 sampai AD-1006 kapten, AD-1007 sampai AD-1012 first officer, AD-1013 sampai AD-1016 purser, sisanya pramugari/pramugara |
 
-Data roster di seed: periode `2027-01` (1 sampai 31 Januari 2027, status `DRAFT`) dengan 128 penerbangan dan 59 pairing berbase CGK, tanpa penugasan. Penugasan awal ditambahkan di M3.
+Data roster di seed: periode `2027-01` (1 sampai 31 Januari 2027, status `DRAFT`) dengan 128 penerbangan, 59 pairing berbase CGK, dan 146 penugasan awal yang masing-masing lolos rule engine.
 - 36 pairing reguler `P2701-001` sampai `P2701-036`: 20 pulang-hari, 12 menginap, dan 4 tiga hari. Semuanya berangkat antara 05:00 dan 20:00 WIB.
-- 23 pairing skenario `P2701-T1-1` sampai `P2701-T8-7` untuk skenario emas T1 sampai T8 (PRD 19). Hasil pelanggarannya baru muncul setelah rule engine M3.
+- 23 pairing skenario `P2701-T1-1` sampai `P2701-T8-7` untuk skenario emas T1 sampai T8 (PRD 19).
+- 132 penugasan reguler: semua kursi 22 pairing reguler (indeks mod 5 bernilai 0, 1, atau 2), diisi kru non-skenario dengan jam terbang terkecil yang tidak memicu pelanggaran apa pun.
+- 14 penugasan penyiapan skenario: AD-1003 di `T1-1` sampai `T1-5`, AD-1017 di `T2-A` dan `T2-C`, AD-1001 di `T6-A`, dan AD-1015 di `T8-1` sampai `T8-6`. Pairing aksi uji dibiarkan kosong.
 
 Data skenario kru yang sudah tertanam di seed:
 - AD-1007: medical berakhir 20 Januari 2027 (T3).
@@ -126,7 +155,11 @@ Tes integrasi (`*IT`) memakai PostgreSQL sungguhan lewat Testcontainers, jadi Do
 
 ## Hasil ukur target non-fungsional
 
-_Diukur dan dicatat di M6 (PRD 21.4)._
+_Pengukuran lengkap di M6 (PRD 21.4)._
+
+| Ukuran | Target | Hasil | Cara ukur |
+| --- | --- | --- | --- |
+| Validasi dry-run (`POST /assignments/validate`) pada seed | p95 di bawah 150 ms | p95 46 ms, p50 31 ms | `ValidationLatencyIT`: 20 pemanasan lalu 100 permintaan aksi T1 lewat MockMvc, PostgreSQL Testcontainers, laptop pengembang |
 
 ## Batasan
 

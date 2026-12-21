@@ -61,6 +61,21 @@ public final class ArchitectureRules {
           .as("roster-rules must not depend on Spring, JPA or other roster modules")
           .allowEmptyShould(true);
 
+  /**
+   * Rule 6 of PRD 20: roster-rules never creates an unseeded {@code java.util.Random}; anything
+   * random must take its seed from the caller, so results repeat.
+   */
+  public static final ArchRule RULES_USE_NO_UNSEEDED_RANDOM =
+      noClasses()
+          .that()
+          .resideInAPackage(RULES)
+          .should()
+          .callConstructor(java.util.Random.class)
+          .orShould()
+          .callMethod(Math.class, "random")
+          .as("roster-rules must not use new Random() or Math.random() without an injected seed")
+          .allowEmptyShould(true);
+
   /** Rule 2: api -> persistence -> rules and solver -> persistence -> rules, never backwards. */
   public static final ArchRule MODULE_DEPENDENCY_DIRECTION =
       layeredArchitecture()

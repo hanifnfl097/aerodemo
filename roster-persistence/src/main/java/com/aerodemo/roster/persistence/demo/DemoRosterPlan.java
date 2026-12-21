@@ -71,13 +71,17 @@ final class DemoRosterPlan {
     return List.of(out, leg(destination, BASE_IATA, 1, out.arrival().plus(OUTSTATION_TURNAROUND)));
   }
 
-  /** Out in the evening (15:00 to 20:00), back next morning after at least ten hours. */
+  /**
+   * Out in the evening (15:00 to 20:00), back next morning after at least {@code
+   * OVERNIGHT_MIN_GAP}: long enough that the layover is full rest for cockpit and cabin crew.
+   */
   private static List<LegPlan> overnight(Random random) {
     int day = 1 + random.nextInt(30);
     String destination = pick(random);
     LocalDateTime departure = at(day, LocalTime.of(15, 0)).plusMinutes(quarters(random, 0, 20));
     LegPlan out = leg(BASE_IATA, destination, 1, departure);
-    LocalDateTime earliest = later(out.arrival().plusHours(10), at(day + 1, LocalTime.of(5, 0)));
+    LocalDateTime earliest =
+        later(out.arrival().plus(OVERNIGHT_MIN_GAP), at(day + 1, LocalTime.of(5, 0)));
     LocalDateTime back = roundUpToQuarter(earliest).plusMinutes(quarters(random, 0, 12));
     return List.of(out, leg(destination, BASE_IATA, 2, back));
   }

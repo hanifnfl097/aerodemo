@@ -58,10 +58,12 @@ public class GlobalExceptionHandler {
 
   private final ApiErrors errors;
   private final ApiMessages messages;
+  private final ViolationViews violations;
 
-  public GlobalExceptionHandler(ApiErrors errors, ApiMessages messages) {
+  public GlobalExceptionHandler(ApiErrors errors, ApiMessages messages, ViolationViews violations) {
     this.errors = errors;
     this.messages = messages;
+    this.violations = violations;
   }
 
   @ExceptionHandler(ApiException.class)
@@ -72,7 +74,7 @@ public class GlobalExceptionHandler {
             .toList();
     return respond(
         errors.build(
-            e.code(), request, details, ViolationResponse.of(e.violations()), e.currentVersion()));
+            e.code(), request, details, violations.of(e.violations()), e.currentVersion()));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

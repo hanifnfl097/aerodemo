@@ -24,4 +24,7 @@ public interface RosterPairingRepository
   /** Rows of {@code [flightId, pairingId]} for the flights that sit in a pairing. */
   @Query("select l.flightId, l.pairing.id from PairingLeg l where l.flightId in :flightIds")
   List<Object[]> findPairingIdsByFlightIds(@Param("flightIds") Collection<UUID> flightIds);
+
+  @Query("select p.id from RosterPairing p where p.rosterPeriodId = :periodId")
+  List<UUID> findIdsByRosterPeriodId(@Param("periodId") UUID periodId);
 }

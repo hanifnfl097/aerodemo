@@ -198,22 +198,9 @@ class SecurityIT extends AbstractApiIT {
   @Test
   void crewSeesOnlyPublishedPeriodsAndOwnPairings() throws Exception {
     UUID period = periodId();
+    // The seed assigns ad-1003 (scenario T1) to P2701-T1-1 to T1-5 (PRD 19 stage 3).
     UUID own = pairingId("P2701-T1-1");
-    UUID other = pairingId("P2701-T1-2");
-    mockMvc
-        .perform(
-            withJson(
-                as(SCHEDULER, post("/api/v1/assignments")),
-                Map.of(
-                    "pairingId",
-                    own,
-                    "crewMemberId",
-                    crewId("AD-1003"),
-                    "position",
-                    "CAPTAIN",
-                    "slotNo",
-                    1)))
-        .andExpect(status().isCreated());
+    UUID other = pairingId("P2701-T2-A");
 
     mockMvc
         .perform(as(CREW, get("/api/v1/roster-periods")))
@@ -234,8 +221,8 @@ class SecurityIT extends AbstractApiIT {
     mockMvc.perform(as(CREW, get("/api/v1/roster-periods/" + period))).andExpect(status().isOk());
     // PRD 14: a crew member sees only the pairings they are assigned to.
     mockMvc
-        .perform(as(CREW, get("/api/v1/pairings?periodId=" + period)))
-        .andExpect(jsonPath("$.page.totalElements").value(1))
+        .perform(as(CREW, get("/api/v1/pairings?periodId=" + period + "&sort=code,asc")))
+        .andExpect(jsonPath("$.page.totalElements").value(5))
         .andExpect(jsonPath("$.content[0].id").value(own.toString()));
     mockMvc.perform(as(CREW, get("/api/v1/pairings/" + own))).andExpect(status().isOk());
     mockMvc

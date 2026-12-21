@@ -1,6 +1,6 @@
 # ADR 0002: Penyesuaian terhadap PRD fase 1
 
-- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2)
+- Status: diterima (butir 1 sampai 3, 8, dan 9 diputuskan pemilik proyek pada 2026-12-20; butir 4 sampai 7 dibuat saat M0 dan dilaporkan di laporan M0; butir 10 sampai 18 dibuat saat M1 dan dilaporkan di laporan M1; butir 19, 20, 22, 23, dan 26 diputuskan pemilik proyek pada 2026-12-21; butir 21 dan 24 sampai 29 dibuat saat M2 dan dilaporkan di laporan M2; butir 30 diputuskan pemilik proyek pada 2026-12-21; butir 31 sampai 38 dibuat saat M3 dan dilaporkan di laporan M3)
 - Tanggal: 2026-12-20
 
 ## Konteks
@@ -105,6 +105,46 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - `request_id` audit dipotong menjadi 40 karakter sesuai kolomnya. Header `X-Request-Id` boleh sampai 64 karakter.
     - Dua `PUT` bersamaan dengan `If-Match` yang sama: yang kalah dijawab `VERSION_CONFLICT` tanpa `currentVersion`. Hibernate melaporkan UPDATE berversi yang tidak mengenai baris sebagai "no natively generated values", karena `updated_at` dibaca balik lewat RETURNING. Handler galat menerjemahkannya ke 409. Celah ini sudah ada sejak M1.
     - Kunci `Idempotency-Key` yang lebih dari 80 karakter dijawab `VALIDATION_FAILED`. Hash permintaan = SHA-256 dari metode, jalur, dan body yang sudah di-parse menjadi DTO, sehingga spasi dan urutan kunci JSON tidak berpengaruh.
+30. **Urutan `GET /pairings/{id}/candidates`:**
+    1. Kru yang layak (`eligible`, tanpa `ERROR`) didahulukan.
+    2. Kru kokpit diurutkan menurut sisa batas jam terkecil di antara tiga jendela: 7 hari (atau minggu kalender) yang berakhir di akhir pairing, bulan kalender, dan tahun kalender. Sisa dihitung setelah pairing itu ditambahkan; sisa terbanyak di depan.
+    3. Kru kabin, yang tidak punya batas jam, dan kru dengan sisa yang sama diurutkan menurut `employeeNo`.
+
+    PRD 13.4 tidak menyebut urutan. Disetujui pemilik proyek pada 2026-12-21.
+31. **Konfigurasi aturan:**
+    - **Bean `RuleSettings`** (`RulesConfig`, zona kalender, `RuleEngine`) didefinisikan sebagai tipe di `roster-persistence` dan dibangun oleh `roster-api` dari `roster.rules.*`, `roster.duty.*`, dan `roster.calendar-zone`. Dengan begitu seeder di persistence memakai bean yang sama tanpa bergantung pada API.
+    - **`roster.duty.*` tetap diikat lewat `RosterProperties`**, karena detail pairing juga memakainya.
+32. **Seed tahap 3:**
+    - **Diperiksa `RuleEngine` langsung,** bukan lewat service penugasan API. Snapshot dimuat sekali lewat `RuleInputLoader`, lalu tiap calon diuji di memori dengan `.with(...)` dan `crewScope` kru itu. Calon diterima hanya bila tidak ada pelanggaran apa pun. Bila tidak ada calon yang lolos, atau roster akhir masih memuat `ERROR`, seed gagal dengan pesan yang menyebut kru dan pelanggarannya.
+    - **Pilihan calon:** posisi demi posisi dan slot demi slot, pada pairing reguler berindeks mod 5 bernilai 0, 1, atau 2 (22 pairing, 132 kursi). Yang dipilih adalah kru non-skenario dengan jam terbang seed terkecil; bila sama, `employeeNo` terkecil.
+    - **Dua angka seed M1 dan M2 diubah,** karena keduanya membuat keadaan awal PRD 19 mustahil:
+      - Masa berlaku kredensial seed sekarang 2 tahun sebelum `valid_until`, sebelumnya 1 tahun. Dengan 1 tahun, kredensial yang berakhir setelah Januari 2028 baru berlaku di tengah periode 2027-01 dan gagal R10.
+      - Jeda pairing menginap minimal 10 jam 45 menit, sebelumnya 10 jam. Dengan 10 jam, istirahat kabin hanya 8 jam 15 menit dan memicu `REDUCED_REST_USED`.
+
+      PRD tidak menyebut kedua angka itu. Seed bukan migrasi, jadi aturan Flyway tidak terlanggar.
+    - **`DemoDataSeeder.seed(RuleSettings)`** menyeed dengan batas tertentu. Dipakai tes yang menjalankan aplikasi dengan batas yang diturunkan; seed dirancang untuk nilai PRD 10.
+33. **`RuleInputLoader`:**
+    - **Jendela pemuatan** dimulai 1 Januari tahun periode (zona kalender) dikurangi 7 hari dan berakhir sehari setelah tanggal akhir periode.
+    - **Dengan `crewScope` kosong** dimuat semua kru aktif, ditambah kru tidak aktif yang punya penugasan di jendela itu, serta semua pairing aktif periode. **Dengan `crewScope` terisi** hanya kru itu yang dimuat (termasuk yang tidak aktif, agar R13 dapat melapor), beserta pairing mereka dan pairing yang sedang diusulkan.
+    - **Pairing `CANCELLED` dan penugasannya tidak dimuat.**
+    - **Jumlah query tetap** (sebelas atau kurang), tanpa N+1.
+    - **`RosterSnapshot` mendapat komponen tambahan `airportCodes`,** karena pesan `BASE_MISMATCH` menyebut kode bandara.
+34. **Pesan dan bentuk pelanggaran:**
+    - **Katalog pesan** ada di `roster-rules` pada `/com/aerodemo/roster/rules/messages_id.properties`, agar tidak bertabrakan dengan `messages_id.properties` API. Kunci `violation.*` di API dihapus. `ASSIGNMENT_OVERLAP` dari exclusion constraint dirender lewat katalog yang sama.
+    - **Pelanggaran di JSON** mengikuti contoh PRD 11: `crew: { id, employeeNo, fullName }`, tanpa `params`. `fullName` dibaca API dalam satu query, karena `Violation` PRD 9 tidak membawanya.
+    - **Urutan pelanggaran:** `severity`, `employeeNo` (kosong di belakang), `windowStart` (kosong di belakang), `code`, lalu `message`.
+    - **Pesan R08** menulis tanggal akhir jendela secara inklusif ("1 Jan 2027 sampai 7 Jan 2027"); `windowEnd` di JSON tetap eksklusif (8 Januari 00:00 WIB).
+    - **`LIMIT_NEARLY_REACHED`** hanya dikeluarkan R02 sampai R04, dan ditekan bila jendela yang sama sudah melewati batas. Ini sesuai PRD 10.
+    - **`CREW_INACTIVE`** dilaporkan sekali per kru, bukan per penugasan.
+35. **Alur penugasan:**
+    - **Duplikat diperiksa sebelum engine.** Slot yang sudah terisi, atau kru yang sudah ada di pairing yang sama, dijawab 409 `DUPLICATE_RESOURCE` sebelum langkah 4 PRD 13.5. Tanpa ini, kru yang sama dua kali di satu pairing akan dilaporkan sebagai `ASSIGNMENT_OVERLAP` pairing dengan dirinya sendiri. Constraint database tetap menjadi penentu saat terjadi balapan.
+    - **`DELETE /assignments/{id}` tidak menjalankan engine.** Menghapus penugasan tidak menambah pelanggaran (properti 3 PRD 20, diuji jetCheck), sehingga tidak ada yang perlu ditolak.
+    - **`PUT /pairings/{id}/legs` dan `PUT /flights/{id}`** memvalidasi ulang semua kru di pairing itu sesudah span di-flush; `ERROR` dijawab `PAIRING_INVALID` dengan `violations`.
+36. **`GET /roster-periods/{id}/violations`:**
+    - **Penyaringan ke periode.** Snapshot menjangkau hingga awal tahun untuk batas kumulatif, jadi pelanggaran yang menyebut pairing hanya dikembalikan bila salah satu pairing itu milik periode. Pelanggaran tanpa pairing dikembalikan bila jendelanya beririsan dengan tanggal periode.
+    - **Filter** `severity`, `crewMemberId`, dan `code` digabung dengan AND. `errors` dan `warnings` menghitung daftar yang dikembalikan sesudah filter.
+37. **Properti 3 PRD 20** ("menghapus penugasan tidak pernah menambah pelanggaran") ditafsirkan sebagai: bila roster tanpa `ERROR`, menghapus satu penugasan tidak memunculkan kode pelanggaran baru untuk kru mana pun. Pada roster yang sudah ber-`ERROR`, penghapusan bisa menggeser jendela terburuk sehingga perbandingan himpunan tidak bermakna.
+38. **Tes konkurensi jam bulanan (`MonthlyLimitConcurrencyIT`)** memakai konteks tes dengan `roster.rules.flight-time.max-calendar-month=PT5H`, agar dua pairing pendek sudah cukup untuk melewati batas. Nilai produksi tetap 110 jam.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

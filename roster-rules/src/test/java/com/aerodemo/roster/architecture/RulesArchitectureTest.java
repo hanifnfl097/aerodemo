@@ -23,4 +23,9 @@ class RulesArchitectureTest {
   void rulesModuleDoesNotReadSystemClock() {
     ArchitectureRules.NO_SYSTEM_CLOCK_OUTSIDE_CLOCK_CONFIG.check(production);
   }
+
+  @Test
+  void rulesModuleUsesNoUnseededRandom() {
+    ArchitectureRules.RULES_USE_NO_UNSEEDED_RANDOM.check(production);
+  }
 }

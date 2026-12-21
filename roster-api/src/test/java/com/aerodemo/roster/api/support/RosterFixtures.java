@@ -8,13 +8,29 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Builds flights and pairings of period 2027-01 through the API, on days the seed leaves free of
  * scenario pairings. Times are UTC; WIB is UTC+7.
+ *
+ * <p>By default the initial assignments of the seed (PRD 19 stage 3) are removed before each test,
+ * so tests of the assignment mechanics start from an empty roster; subclasses that test the seeded
+ * state override {@link #keepSeededAssignments()}.
  */
 public abstract class RosterFixtures extends AbstractApiIT {
+
+  protected boolean keepSeededAssignments() {
+    return false;
+  }
+
+  @BeforeEach
+  void clearSeededAssignments() {
+    if (!keepSeededAssignments()) {
+      jdbc.update("delete from assignments");
+    }
+  }
 
   protected Map<String, Object> flightBody(
       String flightNo, String origin, String destination, String departure, String arrival) {

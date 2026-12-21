@@ -8,7 +8,9 @@ import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
 import com.aerodemo.roster.api.period.PeriodDtos.PeriodRequest;
 import com.aerodemo.roster.api.period.PeriodDtos.PeriodResponse;
+import com.aerodemo.roster.api.period.PeriodDtos.PeriodViolationsResponse;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
+import com.aerodemo.roster.rules.Severity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,9 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PeriodController {
 
   private final PeriodService service;
+  private final PeriodViolationsService violations;
 
-  PeriodController(PeriodService service) {
+  PeriodController(PeriodService service, PeriodViolationsService violations) {
     this.service = service;
+    this.violations = violations;
   }
 
   @GetMapping
@@ -74,5 +78,26 @@ class PeriodController {
   @ErrorResponses({ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   ResponseEntity<PeriodResponse> get(@PathVariable UUID id) {
     return ETags.ok(service.get(id, CurrentUser.get()));
+  }
+
+  @GetMapping("/{id}/violations")
+  @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
+  @Operation(
+      summary = "Validasi seluruh periode",
+      description =
+          "Menjalankan semua aturan untuk seluruh kru dan pairing periode. Filter opsional"
+              + " digabung dengan AND; errors dan warnings menghitung daftar yang dikembalikan.")
+  @ErrorResponses({
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.VALIDATION_FAILED,
+    ErrorCode.MALFORMED_REQUEST
+  })
+  PeriodViolationsResponse violations(
+      @PathVariable UUID id,
+      @RequestParam(required = false) Severity severity,
+      @RequestParam(required = false) UUID crewMemberId,
+      @RequestParam(required = false) String code) {
+    return violations.violations(id, severity, crewMemberId, code);
   }
 }

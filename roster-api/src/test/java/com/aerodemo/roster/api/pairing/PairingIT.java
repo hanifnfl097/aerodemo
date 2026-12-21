@@ -331,7 +331,7 @@ class PairingIT extends RosterFixtures {
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("PAIRING_INVALID"))
         .andExpect(jsonPath("$.violations[0].code").value("ASSIGNMENT_OVERLAP"))
-        .andExpect(jsonPath("$.violations[0].employeeNo").value("AD-1001"))
+        .andExpect(jsonPath("$.violations[0].crew.employeeNo").value("AD-1001"))
         .andExpect(
             jsonPath("$.violations[0].message")
                 .value(org.hamcrest.Matchers.containsString("P2701-T6-A")));
@@ -366,7 +366,10 @@ class PairingIT extends RosterFixtures {
         .andExpect(jsonPath("$.page.totalElements").value(2));
   }
 
-  /** M2: no hour rules yet, so every active crew member of the position is eligible. */
+  /**
+   * On an empty roster every active first officer is eligible on 4 January; full positions list
+   * none.
+   */
   @Test
   void candidatesListActiveCrewOfThePositionNotOnThePairing() throws Exception {
     UUID pairing = pairingId("P2701-T1-1");

@@ -1,5 +1,6 @@
 package com.aerodemo.roster.persistence.demo;
 
+import com.aerodemo.roster.rules.Position;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -44,6 +45,13 @@ public final class DemoDataConstants {
   public static final LocalDate CREDENTIAL_EXPIRY_FROM = LocalDate.of(2027, 6, 1);
 
   public static final LocalDate CREDENTIAL_EXPIRY_TO = LocalDate.of(2028, 6, 30);
+
+  /**
+   * Validity term of a seeded credential, counted back from its end. Two years, so even the
+   * earliest expiry (June 2027) was already valid before period 2027-01 starts; with one year
+   * credentials ending after January 2028 would only start during the period and fail R10.
+   */
+  public static final java.time.Period CREDENTIAL_TERM = java.time.Period.ofYears(2);
 
   /** T3: medical valid until 20 January 2027. */
   public static final String T3_CREW = "AD-1007";
@@ -107,6 +115,14 @@ public final class DemoDataConstants {
 
   public static final LocalTime LATEST_REGULAR_DEPARTURE = LocalTime.of(20, 0);
 
+  /**
+   * Smallest gap between the two legs of an overnight pairing. Seed design, not a rule limit: the
+   * pairing rule asks for 10 hours ({@code roster.pairing.min-layover-gap}), but with report and
+   * release offsets that leaves cockpit crew 8h30 of rest. 10h45 leaves cabin crew the standard 9
+   * hours and cockpit crew 9h15, so initial assignments raise no rest finding.
+   */
+  public static final Duration OVERNIGHT_MIN_GAP = Duration.ofMinutes(645);
+
   public static final int DAY_TRIP_PAIRINGS = 20;
   public static final int OVERNIGHT_PAIRINGS = 12;
   public static final int THREE_DAY_PAIRINGS = 4;
@@ -151,6 +167,52 @@ public final class DemoDataConstants {
 
   public static final int PAIRINGS = REGULAR_PAIRINGS + SCENARIO_PAIRINGS;
   public static final int FLIGHTS = REGULAR_FLIGHTS + SCENARIO_FLIGHTS;
+
+  // ---- stage 3: initial assignments (M3) ----
+
+  /** Regular pairing code by 1-based index, in start order. */
+  public static final String REGULAR_CODE_FORMAT = "P2701-%03d";
+
+  /** PRD 19: regular pairings whose 0-based index mod 5 is 0, 1 or 2 are filled completely. */
+  public static boolean filledAtStart(int regularIndex) {
+    return regularIndex % 5 <= 2;
+  }
+
+  public static final int FILLED_REGULAR_PAIRINGS =
+      (int) java.util.stream.IntStream.range(0, REGULAR_PAIRINGS).filter(i -> i % 5 <= 2).count();
+
+  /** Seats of the A320 complement: 1 + 1 + 1 + 3. */
+  public static final int SEATS_PER_PAIRING = 6;
+
+  public static final int REGULAR_ASSIGNMENTS = FILLED_REGULAR_PAIRINGS * SEATS_PER_PAIRING;
+
+  /** One stored assignment of a golden scenario's set-up (PRD 19 "Penyiapan"). */
+  public record ScenarioAssignment(String pairingCode, String employeeNo, Position position) {}
+
+  /**
+   * Set-up assignments of T1, T2, T6 and T8. The pairings under test (T1-6, T2-B, T3, T4, T5, T6-B,
+   * T7, T8-7) stay open so the scenarios can assign them.
+   */
+  public static final List<ScenarioAssignment> SCENARIO_ASSIGNMENTS =
+      List.of(
+          new ScenarioAssignment("P2701-T1-1", T1_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T1-2", T1_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T1-3", T1_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T1-4", T1_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T1-5", T1_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T2-A", T2_CREW, Position.FLIGHT_ATTENDANT),
+          new ScenarioAssignment("P2701-T2-C", T2_CREW, Position.FLIGHT_ATTENDANT),
+          new ScenarioAssignment("P2701-T6-A", T6_CREW, Position.CAPTAIN),
+          new ScenarioAssignment("P2701-T8-1", T8_CREW, Position.PURSER),
+          new ScenarioAssignment("P2701-T8-2", T8_CREW, Position.PURSER),
+          new ScenarioAssignment("P2701-T8-3", T8_CREW, Position.PURSER),
+          new ScenarioAssignment("P2701-T8-4", T8_CREW, Position.PURSER),
+          new ScenarioAssignment("P2701-T8-5", T8_CREW, Position.PURSER),
+          new ScenarioAssignment("P2701-T8-6", T8_CREW, Position.PURSER));
+
+  public static final int SCENARIO_ASSIGNMENTS_COUNT = SCENARIO_ASSIGNMENTS.size();
+
+  public static final int ASSIGNMENTS = REGULAR_ASSIGNMENTS + SCENARIO_ASSIGNMENTS_COUNT;
 
   /** Flight numbers run AD101, AD102, ... in pairing code order. */
   public static final int FIRST_FLIGHT_NUMBER = 101;
