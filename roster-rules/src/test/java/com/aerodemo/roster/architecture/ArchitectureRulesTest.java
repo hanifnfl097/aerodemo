@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.aerodemo.roster.api.archfixtures.ClockConfig;
 import com.aerodemo.roster.api.archfixtures.FakeApiService;
 import com.aerodemo.roster.persistence.archfixtures.RepositoryThatUsesApi;
+import com.aerodemo.roster.rules.archfixtures.RandomUsers;
 import com.aerodemo.roster.rules.archfixtures.RuleThatUsesApi;
 import com.aerodemo.roster.rules.archfixtures.TimeReaders;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -81,6 +82,25 @@ class ArchitectureRulesTest {
     JavaClasses classes = importClasses(TimeReaders.ReadsInjectedClock.class, ClockConfig.class);
 
     assertThatCode(() -> ArchitectureRules.NO_SYSTEM_CLOCK_OUTSIDE_CLOCK_CONFIG.check(classes))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void unseededRandomIsRejected() {
+    JavaClasses classes =
+        importClasses(RandomUsers.CreatesUnseededRandom.class, RandomUsers.CallsMathRandom.class);
+
+    assertThatThrownBy(() -> ArchitectureRules.RULES_USE_NO_UNSEEDED_RANDOM.check(classes))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("Random.<init>()")
+        .hasMessageContaining("Math.random()");
+  }
+
+  @Test
+  void seededRandomIsAllowed() {
+    JavaClasses classes = importClasses(RandomUsers.TakesSeed.class);
+
+    assertThatCode(() -> ArchitectureRules.RULES_USE_NO_UNSEEDED_RANDOM.check(classes))
         .doesNotThrowAnyException();
   }
 }

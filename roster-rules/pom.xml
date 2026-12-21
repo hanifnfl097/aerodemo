@@ -37,6 +37,11 @@
       <artifactId>archunit</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.jetbrains</groupId>
+      <artifactId>jetCheck</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

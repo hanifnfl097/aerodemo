@@ -4097,7 +4097,7 @@
         "tags" : [ "crew" ]
       },
       "put" : {
-        "description" : "Wajib If-Match. Status INACTIVE tidak menghapus penugasan; validasi memunculkan CREW_INACTIVE (mulai M3).",
+        "description" : "Wajib If-Match. Status INACTIVE tidak menghapus penugasan; validasi memunculkan CREW_INACTIVE untuk kru itu.",
         "operationId" : "update_1",
         "parameters" : [ {
           "in" : "path",
@@ -7774,7 +7774,7 @@
     },
     "/api/v1/pairings/{id}/candidates" : {
       "get" : {
-        "description" : "Kru aktif berposisi itu yang belum ada di pairing, dengan hasil validasi dry-run. Layak dulu, lalu employeeNo. Daftar kosong bila posisi itu sudah penuh.",
+        "description" : "Kru aktif berposisi itu yang belum ada di pairing, dengan hasil validasi dry-run. Urutan: layak dulu; lalu kru kokpit menurut sisa batas jam terkecil (7 hari, bulan, tahun) sesudah pairing ditambahkan, dari yang terbanyak; lalu employeeNo. Daftar kosong bila posisi itu sudah penuh.",
         "operationId" : "candidates",
         "parameters" : [ {
           "in" : "path",
@@ -8675,6 +8675,197 @@
           }
         },
         "summary" : "Detail periode roster",
+        "tags" : [ "roster-periods" ]
+      }
+    },
+    "/api/v1/roster-periods/{id}/violations" : {
+      "get" : {
+        "description" : "Menjalankan semua aturan untuk seluruh kru dan pairing periode. Filter opsional digabung dengan AND; errors dan warnings menghitung daftar yang dikembalikan.",
+        "operationId" : "violations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "severity",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ERROR", "WARNING" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "crewMemberId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodViolationsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Validasi seluruh periode",
         "tags" : [ "roster-periods" ]
       }
     },
@@ -10803,6 +10994,27 @@
           }
         }
       },
+      "PeriodViolationsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 0
+          },
+          "violations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Violation"
+            }
+          },
+          "warnings" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 37
+          }
+        }
+      },
       "QualificationRequest" : {
         "type" : "object",
         "properties" : {
@@ -10972,7 +11184,8 @@
         "description" : "Pelanggaran aturan beserta penjelasannya",
         "properties" : {
           "actual" : {
-            "type" : "number"
+            "type" : "number",
+            "example" : 14.5
           },
           "assignmentIds" : {
             "type" : "array",
@@ -10983,22 +11196,18 @@
           },
           "code" : {
             "type" : "string",
-            "example" : "ASSIGNMENT_OVERLAP"
+            "example" : "FDP_EXCEEDED"
           },
-          "crewMemberId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "employeeNo" : {
-            "type" : "string",
-            "example" : "AD-1001"
+          "crew" : {
+            "$ref" : "#/components/schemas/ViolationCrew"
           },
           "limit" : {
-            "type" : "number"
+            "type" : "number",
+            "example" : 14
           },
           "message" : {
             "type" : "string",
-            "example" : "Kru sudah bertugas pada pairing lain yang waktunya tumpang tindih."
+            "example" : "Duty Budi Santoso (AD-1003) pada 6 Jan 2027 berlangsung 14 jam 30 menit (lapor 6 Jan 2027 04:00 WIB, bebas tugas 6 Jan 2027 18:30 WIB), melebihi batas FDP 14 jam (R05)."
           },
           "pairingIds" : {
             "type" : "array",
@@ -11007,15 +11216,9 @@
               "format" : "uuid"
             }
           },
-          "params" : {
-            "type" : "object",
-            "additionalProperties" : {
-              "type" : "string"
-            }
-          },
           "ruleId" : {
             "type" : "string",
-            "example" : "R12"
+            "example" : "R05"
           },
           "severity" : {
             "type" : "string",
@@ -11033,6 +11236,21 @@
           "windowStart" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "ViolationCrew" : {
+        "properties" : {
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1003"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       }

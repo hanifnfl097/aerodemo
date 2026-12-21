@@ -153,7 +153,9 @@ class PairingController {
       summary = "Kandidat kru untuk slot kosong pertama",
       description =
           "Kru aktif berposisi itu yang belum ada di pairing, dengan hasil validasi dry-run."
-              + " Layak dulu, lalu employeeNo. Daftar kosong bila posisi itu sudah penuh.")
+              + " Urutan: layak dulu; lalu kru kokpit menurut sisa batas jam terkecil (7 hari,"
+              + " bulan, tahun) sesudah pairing ditambahkan, dari yang terbanyak; lalu employeeNo."
+              + " Daftar kosong bila posisi itu sudah penuh.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,

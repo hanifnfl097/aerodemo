@@ -57,10 +57,38 @@ roster:
     report-offset-cockpit: PT60M
     report-offset-cabin: PT75M
     release-offset: PT30M
+  # PRD 10: rule limits, read only from here (CLAUDE.md rule 4). Not verified against regulation
+  # text (PRD 25); the README lists them under "Aturan yang diterapkan".
+  rules:
+    flight-time:
+      applies-to: [COCKPIT]
+      max-24h: PT9H
+      max-7d: PT30H
+      week-mode: ROLLING_7_DAYS
+      max-calendar-month: PT110H
+      max-calendar-year: PT1050H
+    fdp:
+      max: PT14H
+    rest:
+      min-cockpit: PT9H
+      min-cabin: PT8H
+      standard-cabin: PT9H
+      compensatory-cabin: PT10H
+    weekly-free:
+      min-free-period: PT24H
+      window-days: 7
+    credentials:
+      warning-days: 30
+      required-cockpit: [LICENSE, MEDICAL, RECURRENT_TRAINING]
+      required-cabin: [MEDICAL, SEP_TRAINING]
+    warn-threshold-percent: 90
+    publish:
+      require-full-complement: true
   # PRD 7.4 leg gaps; min-layover-gap replaces the 10 hours written in the PRD text (ADR 0002).
+  # 10h30 = cockpit rest 9h + report 60 min + release 30 min (item 39); checked at startup.
   pairing:
     min-turnaround: PT30M
-    min-layover-gap: PT10H
+    min-layover-gap: PT10H30M
   idempotency:
     ttl: PT24H
   http:

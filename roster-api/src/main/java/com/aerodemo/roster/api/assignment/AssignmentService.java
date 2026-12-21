@@ -12,6 +12,7 @@ import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.error.Constraints;
 import com.aerodemo.roster.api.common.error.ErrorCode;
 import com.aerodemo.roster.api.common.error.ViolationResponse;
+import com.aerodemo.roster.api.common.error.ViolationViews;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
@@ -71,6 +72,7 @@ public class AssignmentService {
   private final OverlapExplainer overlaps;
   private final IdempotencyService idempotency;
   private final AuditService audit;
+  private final ViolationViews violationViews;
 
   public AssignmentService(
       AssignmentRepository assignments,
@@ -81,7 +83,8 @@ public class AssignmentService {
       RuleValidationPort rules,
       OverlapExplainer overlaps,
       IdempotencyService idempotency,
-      AuditService audit) {
+      AuditService audit,
+      ViolationViews violationViews) {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.aircraftTypes = aircraftTypes;
@@ -91,6 +94,7 @@ public class AssignmentService {
     this.overlaps = overlaps;
     this.idempotency = idempotency;
     this.audit = audit;
+    this.violationViews = violationViews;
   }
 
   /** {@code from}/{@code to} select assignments whose span overlaps {@code [from, to)}. */
@@ -138,12 +142,13 @@ public class AssignmentService {
     requireCrew(request.crewMemberId());
     List<Violation> found =
         rules.validate(
+            pairing.getRosterPeriodId(),
             List.of(proposal(null, pairing.getId(), request)),
             List.of(),
             List.of(request.crewMemberId()));
     int errors = errorCount(found);
     return new ValidationResult(
-        errors == 0, errors, found.size() - errors, ViolationResponse.of(found));
+        errors == 0, errors, found.size() - errors, violationViews.of(found));
   }
 
   /** PRD 13.5 steps 2 to 9, once per Idempotency-Key (PRD 15.3). */
@@ -168,9 +173,11 @@ public class AssignmentService {
     checkSlot(pairing, request.position(), request.slotNo());
     requireCrew(request.crewMemberId());
     locks.lockCrew(List.of(request.crewMemberId()));
+    requireFree(pairing, request.position(), request.slotNo(), request.crewMemberId());
 
     List<Violation> found =
         rules.validate(
+            period.getId(),
             List.of(proposal(null, pairing.getId(), request)),
             List.of(),
             List.of(request.crewMemberId()));
@@ -206,9 +213,14 @@ public class AssignmentService {
     ETags.check(expectedVersion, assignment.getVersion());
     requireCrew(request.crewMemberId());
     locks.lockCrew(List.of(assignment.getCrewMemberId(), request.crewMemberId()));
+    if (!request.crewMemberId().equals(assignment.getCrewMemberId())
+        && assignments.existsByPairingIdAndCrewMemberId(pairing.getId(), request.crewMemberId())) {
+      throw ApiException.duplicate();
+    }
 
     List<Violation> found =
         rules.validate(
+            period.getId(),
             List.of(
                 new ProposedAssignment(
                     id,
@@ -288,6 +300,18 @@ public class AssignmentService {
     }
   }
 
+  /**
+   * The checks of {@code uq_assignment_slot} and {@code uq_assignment_crew_pairing}, made before
+   * the rule engine so a duplicate is 409 DUPLICATE_RESOURCE (PRD 13.5 step 7) rather than an
+   * overlap of the pairing with itself. The constraints still decide races.
+   */
+  private void requireFree(RosterPairing pairing, Position position, int slotNo, UUID crewId) {
+    if (assignments.existsByPairingIdAndPositionAndSlotNo(pairing.getId(), position, (short) slotNo)
+        || assignments.existsByPairingIdAndCrewMemberId(pairing.getId(), crewId)) {
+      throw ApiException.duplicate();
+    }
+  }
+
   /** PRD 12 example: an unknown crew member is VALIDATION_FAILED on crewMemberId. */
   private void requireCrew(UUID crewMemberId) {
     if (!crewMembers.existsById(crewMemberId)) {
@@ -334,9 +358,8 @@ public class AssignmentService {
     return (int) found.stream().filter(v -> v.severity() == Severity.ERROR).count();
   }
 
-  private static List<ViolationResponse> warnings(List<Violation> found) {
-    return ViolationResponse.of(
-        found.stream().filter(v -> v.severity() == Severity.WARNING).toList());
+  private List<ViolationResponse> warnings(List<Violation> found) {
+    return violationViews.of(found.stream().filter(v -> v.severity() == Severity.WARNING).toList());
   }
 
   private Assignment find(UUID id) {

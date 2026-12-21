@@ -2,6 +2,9 @@ package com.aerodemo.roster.persistence.demo;
 
 import static com.aerodemo.roster.persistence.demo.DemoDataConstants.*;
 
+import com.aerodemo.roster.persistence.assignment.Assignment;
+import com.aerodemo.roster.persistence.assignment.AssignmentRepository;
+import com.aerodemo.roster.persistence.assignment.AssignmentSource;
 import com.aerodemo.roster.persistence.crew.CrewAbsence;
 import com.aerodemo.roster.persistence.crew.CrewAbsenceRepository;
 import com.aerodemo.roster.persistence.crew.CrewCredential;
@@ -22,13 +25,20 @@ import com.aerodemo.roster.persistence.roster.RosterPairing;
 import com.aerodemo.roster.persistence.roster.RosterPairingRepository;
 import com.aerodemo.roster.persistence.roster.RosterPeriod;
 import com.aerodemo.roster.persistence.roster.RosterPeriodRepository;
+import com.aerodemo.roster.persistence.rules.RuleInputLoader;
+import com.aerodemo.roster.persistence.rules.RuleSettings;
 import com.aerodemo.roster.persistence.user.UserAccount;
 import com.aerodemo.roster.persistence.user.UserAccountRepository;
 import com.aerodemo.roster.persistence.user.UserRole;
 import com.aerodemo.roster.rules.AbsenceType;
 import com.aerodemo.roster.rules.CredentialType;
+import com.aerodemo.roster.rules.Pairing;
 import com.aerodemo.roster.rules.Position;
 import com.aerodemo.roster.rules.RoleGroup;
+import com.aerodemo.roster.rules.RosterSnapshot;
+import com.aerodemo.roster.rules.ValidationReport;
+import com.aerodemo.roster.rules.Violation;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -48,7 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Deterministic, fully fictional demo data (PRD 19). Stage 1 (M1): airports, aircraft type, crew,
  * qualifications, credentials, absences and accounts. Stage 2 (M2): period 2027-01 with 59 pairings
- * and their flights. Initial assignments arrive in M3.
+ * and their flights. Stage 3 (M3): the initial assignments, each checked by the rule engine.
  *
  * <p>All randomness comes from {@code new Random(RANDOM_SEED)} consumed in a fixed order, so two
  * runs produce identical business data. Airport codes are public facts; every name, licence number
@@ -143,6 +153,9 @@ public class DemoDataSeeder {
   private final RosterPeriodRepository periods;
   private final FlightRepository flights;
   private final RosterPairingRepository pairings;
+  private final AssignmentRepository assignments;
+  private final RuleInputLoader ruleInputs;
+  private final RuleSettings rules;
   private final PasswordHasher passwordHasher;
   private final DemoDataProperties properties;
 
@@ -157,6 +170,9 @@ public class DemoDataSeeder {
       RosterPeriodRepository periods,
       FlightRepository flights,
       RosterPairingRepository pairings,
+      AssignmentRepository assignments,
+      RuleInputLoader ruleInputs,
+      RuleSettings rules,
       PasswordHasher passwordHasher,
       DemoDataProperties properties) {
     this.airports = airports;
@@ -169,6 +185,9 @@ public class DemoDataSeeder {
     this.periods = periods;
     this.flights = flights;
     this.pairings = pairings;
+    this.assignments = assignments;
+    this.ruleInputs = ruleInputs;
+    this.rules = rules;
     this.passwordHasher = passwordHasher;
     this.properties = properties;
   }
@@ -184,9 +203,18 @@ public class DemoDataSeeder {
     return true;
   }
 
-  /** Writes the full stage-1 data set into an empty database. */
+  /** Writes the full data set into an empty database, checked with the configured rules. */
   @Transactional
   public void seed() {
+    seed(rules);
+  }
+
+  /**
+   * Same as {@link #seed()} with explicit rule settings. The seed is designed for the PRD 10
+   * defaults; tests that run the application with other limits seed with the defaults this way.
+   */
+  @Transactional
+  public void seed(RuleSettings settings) {
     String password = properties.password();
     if (password == null || password.isBlank()) {
       throw new IllegalStateException(
@@ -201,25 +229,29 @@ public class DemoDataSeeder {
     seedCredentials(random, crew);
     seedAbsences(random, crew);
     seedUsers(crew, password);
-    int pairingCount = seedRoster(random, airportByIata, a320);
+    Map<String, RosterPairing> pairingByCode = seedRoster(random, airportByIata, a320);
+    int assignmentCount = seedAssignments(pairingByCode, crew, settings);
 
     log.info(
-        "Demo data seeded: {} airports, {} crew, {} accounts, {} pairings",
+        "Demo data seeded: {} airports, {} crew, {} accounts, {} pairings, {} assignments",
         airportByIata.size(),
         crew.size(),
         USERS,
-        pairingCount);
+        pairingByCode.size(),
+        assignmentCount);
   }
 
   /**
    * Stage 2 (M2): period 2027-01 in DRAFT with its flights and pairings, without assignments.
    * Initial assignments arrive in M3 because PRD 19 creates them through the rule engine.
    */
-  private int seedRoster(Random random, Map<String, Airport> airportByIata, AircraftType a320) {
+  private Map<String, RosterPairing> seedRoster(
+      Random random, Map<String, Airport> airportByIata, AircraftType a320) {
     RosterPeriod period = periods.save(new RosterPeriod(PERIOD_NAME, PERIOD_START, PERIOD_END));
     UUID base = airportByIata.get(BASE_IATA).getId();
     int flightNumber = FIRST_FLIGHT_NUMBER;
     List<DemoRosterPlan.PairingPlan> plans = DemoRosterPlan.build(random);
+    Map<String, RosterPairing> byCode = new java.util.LinkedHashMap<>();
     for (DemoRosterPlan.PairingPlan plan : plans) {
       RosterPairing pairing = new RosterPairing(period.getId(), plan.code(), base, a320.getId());
       int legNo = 1;
@@ -240,9 +272,145 @@ public class DemoDataSeeder {
       pairing.setSpan(
           plan.legs().getFirst().departure().atZone(SEED_ZONE).toInstant(),
           plan.legs().getLast().arrival().atZone(SEED_ZONE).toInstant());
-      pairings.save(pairing);
+      byCode.put(plan.code(), pairings.save(pairing));
     }
-    return plans.size();
+    return byCode;
+  }
+
+  /**
+   * Stage 3 (M3, PRD 19): the set-up assignments of the golden scenarios, then every seat of the
+   * regular pairings whose index mod 5 is 0, 1 or 2. Seats go, in turn, to the non-scenario crew
+   * member of that position with the least flight time so far whose roster stays free of any
+   * violation with the new assignment, as the rule engine judges it. The finished roster must hold
+   * no ERROR; otherwise seeding fails rather than producing a broken demo.
+   */
+  private int seedAssignments(
+      Map<String, RosterPairing> pairingByCode, List<CrewMember> crew, RuleSettings rules) {
+    pairings.flush();
+    UUID periodId = pairingByCode.values().iterator().next().getRosterPeriodId();
+    RosterSnapshot snapshot = ruleInputs.load(periodId, Set.of(), Set.of(), rules.zone());
+    Map<String, CrewMember> byEmployeeNo = new java.util.HashMap<>();
+    crew.forEach(c -> byEmployeeNo.put(c.getEmployeeNo(), c));
+    List<com.aerodemo.roster.rules.Assignment> planned = new ArrayList<>();
+
+    for (ScenarioAssignment scenario : SCENARIO_ASSIGNMENTS) {
+      planned.add(
+          new com.aerodemo.roster.rules.Assignment(
+              null,
+              pairingByCode.get(scenario.pairingCode()).getId(),
+              byEmployeeNo.get(scenario.employeeNo()).getId(),
+              scenario.position(),
+              1));
+    }
+
+    Map<UUID, Duration> load = new java.util.HashMap<>();
+    for (int index = 0; index < REGULAR_PAIRINGS; index++) {
+      if (!filledAtStart(index)) {
+        continue;
+      }
+      RosterPairing pairing = pairingByCode.get(String.format(REGULAR_CODE_FORMAT, index + 1));
+      Pairing rulesPairing = snapshot.pairings().get(pairing.getId());
+      for (Position position : Position.values()) {
+        int required = snapshot.required(rulesPairing, position);
+        for (int slot = 1; slot <= required; slot++) {
+          CrewMember chosen =
+              choose(rules, snapshot, planned, crew, rulesPairing, position, slot, load);
+          planned.add(
+              new com.aerodemo.roster.rules.Assignment(
+                  null, pairing.getId(), chosen.getId(), position, slot));
+          load.merge(chosen.getId(), flightTime(rulesPairing), Duration::plus);
+        }
+      }
+    }
+
+    ValidationReport report =
+        rules
+            .engine()
+            .validate(snapshot.with(planned, List.of()), rules.config(), rules.zone(), Set.of());
+    List<Violation> errors =
+        report.violations().stream()
+            .filter(v -> v.severity() == com.aerodemo.roster.rules.Severity.ERROR)
+            .toList();
+    if (!errors.isEmpty()) {
+      throw new IllegalStateException("Seeded roster breaks the rules: " + errors);
+    }
+
+    for (com.aerodemo.roster.rules.Assignment a : planned) {
+      Pairing rulesPairing = snapshot.pairings().get(a.pairingId());
+      assignments.save(
+          new Assignment(
+              a.pairingId(),
+              a.crewId(),
+              a.position(),
+              a.slotNo(),
+              AssignmentSource.MANUAL,
+              rulesPairing.spanStart(),
+              rulesPairing.spanEnd(),
+              null));
+    }
+    return planned.size();
+  }
+
+  private static CrewMember choose(
+      RuleSettings rules,
+      RosterSnapshot snapshot,
+      List<com.aerodemo.roster.rules.Assignment> planned,
+      List<CrewMember> crew,
+      Pairing pairing,
+      Position position,
+      int slot,
+      Map<UUID, Duration> load) {
+    List<CrewMember> candidates =
+        crew.stream()
+            .filter(c -> c.getPosition() == position && !SCENARIO_CREW.contains(c.getEmployeeNo()))
+            .sorted(
+                java.util.Comparator.comparing(
+                        (CrewMember c) -> load.getOrDefault(c.getId(), Duration.ZERO))
+                    .thenComparing(CrewMember::getEmployeeNo))
+            .toList();
+    List<String> rejections = new ArrayList<>();
+    for (CrewMember candidate : candidates) {
+      boolean alreadyOnPairing =
+          planned.stream()
+              .anyMatch(
+                  a -> a.pairingId().equals(pairing.id()) && a.crewId().equals(candidate.getId()));
+      if (alreadyOnPairing) {
+        continue;
+      }
+      List<com.aerodemo.roster.rules.Assignment> trial = new ArrayList<>(planned);
+      trial.add(
+          new com.aerodemo.roster.rules.Assignment(
+              null, pairing.id(), candidate.getId(), position, slot));
+      ValidationReport report =
+          rules
+              .engine()
+              .validate(
+                  snapshot.with(trial, List.of()),
+                  rules.config(),
+                  rules.zone(),
+                  Set.of(candidate.getId()));
+      if (report.violations().isEmpty()) {
+        return candidate;
+      }
+      rejections.add(candidate.getEmployeeNo() + ": " + codes(report));
+    }
+    throw new IllegalStateException(
+        "No crew member can take "
+            + position
+            + " slot "
+            + slot
+            + " of "
+            + pairing.code()
+            + ", rejected "
+            + rejections);
+  }
+
+  private static List<String> codes(ValidationReport report) {
+    return report.violations().stream().map(Violation::message).toList();
+  }
+
+  private static Duration flightTime(Pairing pairing) {
+    return com.aerodemo.roster.rules.FlightTimes.total(pairing.legs());
   }
 
   private Map<String, Airport> seedAirports() {
@@ -327,7 +495,7 @@ public class DemoDataSeeder {
         }
         credentials.save(
             new CrewCredential(
-                member.getId(), type, validUntil.minusYears(1), validUntil, referenceNo));
+                member.getId(), type, validUntil.minus(CREDENTIAL_TERM), validUntil, referenceNo));
       }
     }
   }

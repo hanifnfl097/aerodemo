@@ -109,8 +109,8 @@ public class CrewMemberService {
   }
 
   /**
-   * Full update. Setting INACTIVE keeps existing assignments; validation reports CREW_INACTIVE on
-   * them from M3 (PRD 13.3).
+   * Full update. Setting INACTIVE keeps existing assignments; validation reports CREW_INACTIVE for
+   * the crew member (PRD 13.3).
    */
   @Transactional
   public CrewMemberResponse update(UUID id, long expectedVersion, CrewMemberRequest request) {

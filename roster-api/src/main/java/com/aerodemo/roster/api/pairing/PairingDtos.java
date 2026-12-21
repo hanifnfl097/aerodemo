@@ -110,8 +110,8 @@ public final class PairingDtos {
       implements ETags.Versioned {}
 
   /**
-   * A crew member for an empty slot (PRD 13.4). In M2 there are no hour rules yet, so everyone
-   * listed is eligible; M3 fills the counts and the top violation.
+   * A crew member for the first empty slot of a position (PRD 13.4), judged by a dry run of the
+   * rule engine. {@code topViolation} is the first ERROR, else the first WARNING, else absent.
    */
   public record CandidateResponse(
       UUID crewMemberId,

@@ -93,7 +93,7 @@ class CrewMemberController {
       summary = "Memperbarui kru",
       description =
           "Wajib If-Match. Status INACTIVE tidak menghapus penugasan; validasi memunculkan"
-              + " CREW_INACTIVE (mulai M3).")
+              + " CREW_INACTIVE untuk kru itu.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,

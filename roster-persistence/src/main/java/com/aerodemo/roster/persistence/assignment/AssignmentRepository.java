@@ -18,6 +18,9 @@ public interface AssignmentRepository
 
   boolean existsByPairingIdAndCrewMemberId(UUID pairingId, UUID crewMemberId);
 
+  boolean existsByPairingIdAndPositionAndSlotNo(
+      UUID pairingId, com.aerodemo.roster.rules.Position position, short slotNo);
+
   /** Filled slots per pairing, for list views: rows of {@code [pairingId, count]}. */
   @Query(
       "select a.pairingId, count(a) from Assignment a where a.pairingId in :ids group by"

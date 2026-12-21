@@ -46,13 +46,4 @@ public class ApiMessages {
   public String issue(String key) {
     return issue(key, Map.of());
   }
-
-  /** Text of {@code violation.<code>} with its named placeholders filled from {@code params}. */
-  public String violation(String code, Map<String, String> params) {
-    String result = source.getMessage("violation." + code, null, code, INDONESIAN);
-    for (Map.Entry<String, String> param : params.entrySet()) {
-      result = result.replace("{" + param.getKey() + "}", param.getValue());
-    }
-    return result;
-  }
 }

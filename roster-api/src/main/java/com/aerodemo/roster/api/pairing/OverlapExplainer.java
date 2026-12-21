@@ -1,16 +1,18 @@
 package com.aerodemo.roster.api.pairing;
 
-import com.aerodemo.roster.api.common.error.RosterViolations;
-import com.aerodemo.roster.api.common.error.RosterViolations.OverlapFacts;
 import com.aerodemo.roster.persistence.assignment.Assignment;
 import com.aerodemo.roster.persistence.assignment.AssignmentRepository;
 import com.aerodemo.roster.persistence.crew.CrewMember;
 import com.aerodemo.roster.persistence.crew.CrewMemberRepository;
 import com.aerodemo.roster.persistence.roster.RosterPairing;
 import com.aerodemo.roster.persistence.roster.RosterPairingRepository;
+import com.aerodemo.roster.rules.MessageCatalog;
+import com.aerodemo.roster.rules.Severity;
 import com.aerodemo.roster.rules.Violation;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -33,19 +35,19 @@ public class OverlapExplainer {
   private final AssignmentRepository assignments;
   private final CrewMemberRepository crewMembers;
   private final RosterPairingRepository pairings;
-  private final RosterViolations violations;
+  private final MessageCatalog messages;
   private final TransactionTemplate readOnlyNew;
 
   OverlapExplainer(
       AssignmentRepository assignments,
       CrewMemberRepository crewMembers,
       RosterPairingRepository pairings,
-      RosterViolations violations,
+      MessageCatalog messages,
       PlatformTransactionManager transactionManager) {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.pairings = pairings;
-    this.violations = violations;
+    this.messages = messages;
     this.readOnlyNew = new TransactionTemplate(transactionManager);
     readOnlyNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     readOnlyNew.setReadOnly(true);
@@ -83,15 +85,38 @@ public class OverlapExplainer {
                   .filter(id -> !id.equals(pairingId))
                   .findFirst()
                   .flatMap(pairings::findById);
-          return violations.overlap(
-              new OverlapFacts(
-                  crewMemberId,
-                  crew.getFullName(),
-                  crew.getEmployeeNo(),
-                  pairingId,
-                  pairing.getCode(),
-                  other.map(RosterPairing::getId).orElse(null),
-                  other.map(RosterPairing::getCode).orElse(null)));
+          return overlap(crew, pairing, other.orElse(null));
         });
+  }
+
+  /**
+   * ASSIGNMENT_OVERLAP of rule R12 (PRD 10) as the database found it, rendered from the rules
+   * catalog like every other violation. {@code other} is null when it cannot be found.
+   */
+  private Violation overlap(CrewMember crew, RosterPairing pairing, RosterPairing other) {
+    List<UUID> pairingIds =
+        other == null ? List.of(pairing.getId()) : List.of(pairing.getId(), other.getId());
+    return messages.render(
+        new Violation(
+            "ASSIGNMENT_OVERLAP",
+            Severity.ERROR,
+            "R12",
+            crew.getId(),
+            crew.getEmployeeNo(),
+            List.of(),
+            pairingIds,
+            null,
+            null,
+            null,
+            null,
+            null,
+            Map.of(
+                "crew",
+                crew.getFullName() + " (" + crew.getEmployeeNo() + ")",
+                "pairing",
+                pairing.getCode(),
+                "otherPairing",
+                other == null ? "-" : other.getCode()),
+            null));
   }
 }

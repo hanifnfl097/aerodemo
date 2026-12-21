@@ -9,6 +9,7 @@ import com.aerodemo.roster.api.common.error.ApiException.IssueKey;
 import com.aerodemo.roster.api.common.error.Constraints;
 import com.aerodemo.roster.api.common.error.ErrorCode;
 import com.aerodemo.roster.api.common.error.ViolationResponse;
+import com.aerodemo.roster.api.common.error.ViolationViews;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
@@ -26,6 +27,7 @@ import com.aerodemo.roster.api.pairing.PairingDtos.PairingRequest;
 import com.aerodemo.roster.api.pairing.PairingDtos.PairingResponse;
 import com.aerodemo.roster.api.period.RosterLocks;
 import com.aerodemo.roster.api.validation.RuleValidationPort;
+import com.aerodemo.roster.api.validation.RuleValidationPort.CandidateCheck;
 import com.aerodemo.roster.api.validation.RuleValidationPort.ProposedAssignment;
 import com.aerodemo.roster.persistence.assignment.Assignment;
 import com.aerodemo.roster.persistence.assignment.AssignmentRepository;
@@ -49,6 +51,7 @@ import com.aerodemo.roster.persistence.roster.RosterPeriod;
 import com.aerodemo.roster.persistence.roster.RosterPeriodRepository;
 import com.aerodemo.roster.rules.Duty;
 import com.aerodemo.roster.rules.DutyCalculator;
+import com.aerodemo.roster.rules.FlightTimeLimits;
 import com.aerodemo.roster.rules.Leg;
 import com.aerodemo.roster.rules.Pairing;
 import com.aerodemo.roster.rules.PairingLegRules;
@@ -57,6 +60,7 @@ import com.aerodemo.roster.rules.RoleGroup;
 import com.aerodemo.roster.rules.Severity;
 import com.aerodemo.roster.rules.Violation;
 import jakarta.persistence.criteria.Subquery;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -100,6 +104,7 @@ public class PairingService {
   private final VersionBumper versions;
   private final AuditService audit;
   private final RosterProperties properties;
+  private final ViolationViews violationViews;
 
   public PairingService(
       RosterPairingRepository pairings,
@@ -114,7 +119,8 @@ public class PairingService {
       OverlapExplainer overlaps,
       VersionBumper versions,
       AuditService audit,
-      RosterProperties properties) {
+      RosterProperties properties,
+      ViolationViews violationViews) {
     this.pairings = pairings;
     this.periods = periods;
     this.flights = flights;
@@ -128,6 +134,7 @@ public class PairingService {
     this.versions = versions;
     this.audit = audit;
     this.properties = properties;
+    this.violationViews = violationViews;
   }
 
   // ---- reads ----
@@ -276,7 +283,7 @@ public class PairingService {
     assigned.forEach(a -> a.copySpan(pairing.getSpanStart(), pairing.getSpanEnd()));
     flushAssignmentSpans(
         pairing, assigned, () -> versions.bumpUnlessChanged(pairing, versionBefore));
-    revalidate(assigned);
+    revalidate(pairing.getRosterPeriodId(), assigned);
 
     PairingResponse after = toResponse(pairing);
     audit.record(AuditAction.PAIRING_UPDATED, id, period.getId(), before, after);
@@ -322,14 +329,17 @@ public class PairingService {
     setSpan(pairing, legs, legFlights);
     assigned.forEach(a -> a.copySpan(pairing.getSpanStart(), pairing.getSpanEnd()));
     flushAssignmentSpans(pairing, assigned, versions::flush);
-    revalidate(assigned);
+    revalidate(pairing.getRosterPeriodId(), assigned);
   }
 
   // ---- candidates ----
 
   /**
-   * Active crew of the position for the first empty slot of that position, by employee number (PRD
-   * 13.4). Crew already on the pairing are left out; a full position gives an empty list.
+   * Active crew of the position for the first empty slot of that position (PRD 13.4), each judged
+   * by a dry run of the rule engine. Crew already on the pairing are left out; a full position
+   * gives an empty list. Order (ADR 0002): eligible first; then crew with flight time limits by the
+   * smallest remaining time over the 7-day, calendar month and calendar year windows at the end of
+   * the pairing, with the pairing added, most remaining first; then by employee number.
    */
   @Transactional(readOnly = true)
   public List<CandidateResponse> candidates(UUID id, Position position) {
@@ -355,37 +365,74 @@ public class PairingService {
     if (slot > required) {
       return List.of();
     }
-    int emptySlot = slot;
-    List<CandidateResponse> result = new ArrayList<>();
-    for (CrewMember crew :
-        crewMembers.findByStatusAndPositionOrderByEmployeeNoAsc(CrewStatus.ACTIVE, position)) {
-      if (onPairing.contains(crew.getId())) {
-        continue;
-      }
-      List<Violation> found =
-          rules.validate(
-              List.of(new ProposedAssignment(null, id, crew.getId(), position, emptySlot)),
-              List.of(),
-              List.of(crew.getId()));
+    List<CrewMember> crew =
+        crewMembers
+            .findByStatusAndPositionOrderByEmployeeNoAsc(CrewStatus.ACTIVE, position)
+            .stream()
+            .filter(c -> !onPairing.contains(c.getId()))
+            .toList();
+    List<CandidateCheck> checks =
+        rules.candidates(
+            pairing.getRosterPeriodId(),
+            id,
+            position,
+            slot,
+            crew.stream().map(CrewMember::getId).toList());
+    List<Violation> tops = new ArrayList<>();
+    List<Ranked> ranked = new ArrayList<>();
+    for (int i = 0; i < crew.size(); i++) {
+      CrewMember member = crew.get(i);
+      CandidateCheck check = checks.get(i);
+      List<Violation> found = check.violations();
       int errors = (int) found.stream().filter(v -> v.severity() == Severity.ERROR).count();
       Violation top =
           found.stream()
               .filter(v -> v.severity() == Severity.ERROR)
               .findFirst()
               .orElse(found.stream().findFirst().orElse(null));
-      result.add(
-          new CandidateResponse(
-              crew.getId(),
-              crew.getFullName(),
-              crew.getEmployeeNo(),
-              errors == 0,
-              errors,
-              found.size() - errors,
-              top == null ? null : ViolationResponse.of(top)));
+      Duration remaining =
+          check.usages().stream()
+              .filter(u -> RANKED_LIMITS.contains(u.code()))
+              .map(FlightTimeLimits.Usage::remaining)
+              .min(Comparator.naturalOrder())
+              .orElse(null);
+      ranked.add(new Ranked(member, errors, found.size() - errors, top, remaining));
+      if (top != null) {
+        tops.add(top);
+      }
     }
-    result.sort(Comparator.comparing(c -> !c.eligible()));
-    return result;
+    Map<Violation, ViolationResponse> topViews = new HashMap<>();
+    List<ViolationResponse> rendered = violationViews.of(tops);
+    for (int i = 0; i < tops.size(); i++) {
+      topViews.put(tops.get(i), rendered.get(i));
+    }
+    return ranked.stream()
+        .sorted(CANDIDATE_ORDER)
+        .map(
+            r ->
+                new CandidateResponse(
+                    r.crew().getId(),
+                    r.crew().getFullName(),
+                    r.crew().getEmployeeNo(),
+                    r.errors() == 0,
+                    r.errors(),
+                    r.warnings(),
+                    r.top() == null ? null : topViews.get(r.top())))
+        .toList();
   }
+
+  /** Limits whose remaining time orders cockpit candidates (decision of 2026-12-21). */
+  private static final Set<String> RANKED_LIMITS =
+      Set.of("FLIGHT_TIME_7D", "FLIGHT_TIME_MONTH", "FLIGHT_TIME_YEAR");
+
+  private record Ranked(
+      CrewMember crew, int errors, int warnings, Violation top, Duration remaining) {}
+
+  private static final Comparator<Ranked> CANDIDATE_ORDER =
+      Comparator.comparing((Ranked r) -> r.errors() > 0)
+          .thenComparing(
+              Ranked::remaining, Comparator.nullsLast(Comparator.<Duration>reverseOrder()))
+          .thenComparing(r -> r.crew().getEmployeeNo());
 
   // ---- shared by assignments ----
 
@@ -514,7 +561,7 @@ public class PairingService {
     }
   }
 
-  private void revalidate(List<Assignment> assigned) {
+  private void revalidate(UUID periodId, List<Assignment> assigned) {
     if (assigned.isEmpty()) {
       return;
     }
@@ -531,7 +578,10 @@ public class PairingService {
             .toList();
     List<Violation> found =
         rules.validate(
-            proposed, List.of(), assigned.stream().map(Assignment::getCrewMemberId).toList());
+            periodId,
+            proposed,
+            List.of(),
+            assigned.stream().map(Assignment::getCrewMemberId).toList());
     List<Violation> errors = found.stream().filter(v -> v.severity() == Severity.ERROR).toList();
     if (!errors.isEmpty()) {
       throw ApiException.withViolations(ErrorCode.PAIRING_INVALID, errors);
