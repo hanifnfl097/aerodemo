@@ -48,6 +48,32 @@ public class RosterPeriod extends VersionedEntity {
     return !date.isBefore(startDate) && !date.isAfter(endDate);
   }
 
+  /** DRAFT to PUBLISHED; the caller checks the transition and the publishing rules. */
+  public void publish(UUID by, Instant at) {
+    moveTo(PeriodStatus.PUBLISHED);
+    this.publishedAt = at;
+    this.publishedBy = by;
+  }
+
+  /** PUBLISHED back to DRAFT; the last publication stays in the audit trail only. */
+  public void reopen() {
+    moveTo(PeriodStatus.DRAFT);
+    this.publishedAt = null;
+    this.publishedBy = null;
+  }
+
+  /** PUBLISHED to ARCHIVED, read-only from then on. */
+  public void archive() {
+    moveTo(PeriodStatus.ARCHIVED);
+  }
+
+  private void moveTo(PeriodStatus target) {
+    if (!status.canMoveTo(target)) {
+      throw new IllegalStateException("Period cannot move from " + status + " to " + target);
+    }
+    this.status = target;
+  }
+
   public String getName() {
     return name;
   }

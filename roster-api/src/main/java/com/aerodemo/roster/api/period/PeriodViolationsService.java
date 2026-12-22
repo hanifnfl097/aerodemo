@@ -50,18 +50,25 @@ public class PeriodViolationsService {
   public PeriodViolationsResponse violations(
       UUID periodId, Severity severity, UUID crewMemberId, String code) {
     RosterPeriod period = periods.findById(periodId).orElseThrow(ApiException::notFound);
-    Set<UUID> ofPeriod = Set.copyOf(pairings.findIdsByRosterPeriodId(periodId));
-    Instant from = period.getStartDate().atStartOfDay(settings.zone()).toInstant();
-    Instant to = period.getEndDate().plusDays(1).atStartOfDay(settings.zone()).toInstant();
     List<Violation> found =
-        rules.validatePeriod(periodId).stream()
-            .filter(v -> belongsToPeriod(v, ofPeriod, from, to))
+        inPeriod(period).stream()
             .filter(v -> severity == null || v.severity() == severity)
             .filter(v -> crewMemberId == null || crewMemberId.equals(v.crewId()))
             .filter(v -> code == null || code.equals(v.code()))
             .toList();
     int errors = (int) found.stream().filter(v -> v.severity() == Severity.ERROR).count();
     return new PeriodViolationsResponse(errors, found.size() - errors, views.of(found));
+  }
+
+  /** Every violation of the whole-period validation that belongs to the period. */
+  @Transactional(readOnly = true)
+  public List<Violation> inPeriod(RosterPeriod period) {
+    Set<UUID> ofPeriod = Set.copyOf(pairings.findIdsByRosterPeriodId(period.getId()));
+    Instant from = period.getStartDate().atStartOfDay(settings.zone()).toInstant();
+    Instant to = period.getEndDate().plusDays(1).atStartOfDay(settings.zone()).toInstant();
+    return rules.validatePeriod(period.getId()).stream()
+        .filter(v -> belongsToPeriod(v, ofPeriod, from, to))
+        .toList();
   }
 
   static boolean belongsToPeriod(Violation v, Set<UUID> ofPeriod, Instant from, Instant to) {

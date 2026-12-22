@@ -37,6 +37,51 @@ class RuleInputLoaderIT {
     periodId = jdbc.queryForObject("select id from roster_periods", UUID.class);
   }
 
+  /** PRD 13.6: one crew member over any window, filtered by period status. */
+  @Test
+  void loadForCrewTakesTheWindowAndThePeriodStatuses() {
+    UUID captain = crewId(DemoDataConstants.T1_CREW);
+    java.time.Instant from = LocalDateTime.of(2027, 1, 1, 0, 0).atZone(rules.zone()).toInstant();
+    java.time.Instant to = LocalDateTime.of(2027, 2, 1, 0, 0).atZone(rules.zone()).toInstant();
+
+    RosterSnapshot draft =
+        loader.loadForCrew(
+            Set.of(captain),
+            from,
+            to,
+            Set.of(com.aerodemo.roster.persistence.roster.PeriodStatus.DRAFT));
+    assertThat(draft.crew()).containsOnlyKeys(captain);
+    assertThat(draft.assignments()).hasSize(5).allMatch(a -> a.crewId().equals(captain));
+    assertThat(draft.pairings()).hasSize(5);
+
+    RosterSnapshot published =
+        loader.loadForCrew(
+            Set.of(captain),
+            from,
+            to,
+            Set.of(com.aerodemo.roster.persistence.roster.PeriodStatus.PUBLISHED));
+    assertThat(published.assignments()).isEmpty();
+    assertThat(published.crew()).containsOnlyKeys(captain);
+
+    RosterSnapshot outside =
+        loader.loadForCrew(
+            Set.of(captain),
+            to,
+            to.plus(Duration.ofDays(30)),
+            Set.of(com.aerodemo.roster.persistence.roster.PeriodStatus.DRAFT));
+    assertThat(outside.assignments()).isEmpty();
+
+    assertThat(
+            loader
+                .loadForCrew(
+                    Set.of(),
+                    from,
+                    to,
+                    Set.of(com.aerodemo.roster.persistence.roster.PeriodStatus.DRAFT))
+                .crew())
+        .isEmpty();
+  }
+
   @Test
   void windowRunsFromSevenDaysBeforeTheYearToTheEndOfThePeriod() {
     RuleInputLoader.Window window = loader.window(periodId, rules.zone());

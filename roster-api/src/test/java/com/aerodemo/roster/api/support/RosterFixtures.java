@@ -113,4 +113,28 @@ public abstract class RosterFixtures extends AbstractApiIT {
         .andExpect(status().isCreated())
         .andReturn();
   }
+
+  /**
+   * Makes the seeded period publishable: every pairing whose complement is not full is cancelled,
+   * so only fully staffed pairings stay active. Needs the seeded assignments.
+   */
+  protected void cancelUnfilledPairings() {
+    jdbc.update(
+        """
+        update pairings p set status = 'CANCELLED'
+        where p.roster_period_id = ?
+          and (select count(*) from assignments a where a.pairing_id = p.id)
+            < (select sum(c.required_count) from aircraft_type_complements c
+               where c.aircraft_type_id = p.aircraft_type_id)
+        """,
+        periodId());
+  }
+
+  /** Notifications of a user as rows: type, title, body, payload and dedup key. */
+  protected List<Map<String, Object>> notificationsOf(String username) {
+    return jdbc.queryForList(
+        "select type, title, body, payload::text as payload, dedup_key from notifications"
+            + " where user_id = ? order by created_at, id",
+        userId(username));
+  }
 }

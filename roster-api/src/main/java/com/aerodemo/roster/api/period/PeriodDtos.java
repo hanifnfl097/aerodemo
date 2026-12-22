@@ -54,4 +54,40 @@ public final class PeriodDtos {
       @Schema(example = "0") int errors,
       @Schema(example = "37") int warnings,
       List<ViolationResponse> violations) {}
+
+  @Schema(name = "PeriodReopenRequest")
+  public record ReopenRequest(
+      @Schema(example = "Koreksi jadwal karena perubahan armada")
+          @NotBlank
+          @Size(min = 5, max = 200)
+          String reason) {}
+
+  /** The {@code after} of a PERIOD_REOPENED audit event: the period and the reason. */
+  public record ReopenAudit(PeriodResponse period, String reason) {}
+
+  @Schema(name = "PeriodSummaryResponse")
+  public record PeriodSummaryResponse(
+      UUID periodId,
+      @Schema(example = "DRAFT") PeriodStatus status,
+      @Schema(example = "120", description = "Pairing ACTIVE pada periode") int pairings,
+      SlotCounts slots,
+      @Schema(example = "0") int errors,
+      @Schema(example = "137") int warnings,
+      @Schema(description = "Kru yang punya penugasan, urut nomor pegawai") List<CrewHours> crew) {}
+
+  @Schema(name = "PeriodSlotCounts")
+  public record SlotCounts(
+      @Schema(example = "540", description = "Kursi menurut komplemen") int required,
+      @Schema(example = "146") int filled) {}
+
+  @Schema(name = "PeriodCrewHours")
+  public record CrewHours(
+      UUID crewMemberId,
+      @Schema(example = "AD-1001") String employeeNo,
+      String fullName,
+      @Schema(example = "5") int assignments,
+      @Schema(
+              example = "1620",
+              description = "Jam blok leg yang berangkat dalam tanggal periode, dalam menit")
+          long flightMinutes) {}
 }

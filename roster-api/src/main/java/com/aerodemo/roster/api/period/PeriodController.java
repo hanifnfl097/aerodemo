@@ -6,12 +6,17 @@ import com.aerodemo.roster.api.common.error.ErrorCode;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
+import com.aerodemo.roster.api.idempotency.IdempotencyService;
+import com.aerodemo.roster.api.idempotency.IdempotencyService.Outcome;
 import com.aerodemo.roster.api.period.PeriodDtos.PeriodRequest;
 import com.aerodemo.roster.api.period.PeriodDtos.PeriodResponse;
+import com.aerodemo.roster.api.period.PeriodDtos.PeriodSummaryResponse;
 import com.aerodemo.roster.api.period.PeriodDtos.PeriodViolationsResponse;
+import com.aerodemo.roster.api.period.PeriodDtos.ReopenRequest;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.rules.Severity;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -24,6 +29,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -36,10 +42,18 @@ class PeriodController {
 
   private final PeriodService service;
   private final PeriodViolationsService violations;
+  private final PeriodLifecycleService lifecycle;
+  private final PeriodSummaryService summaries;
 
-  PeriodController(PeriodService service, PeriodViolationsService violations) {
+  PeriodController(
+      PeriodService service,
+      PeriodViolationsService violations,
+      PeriodLifecycleService lifecycle,
+      PeriodSummaryService summaries) {
     this.service = service;
     this.violations = violations;
+    this.lifecycle = lifecycle;
+    this.summaries = summaries;
   }
 
   @GetMapping
@@ -99,5 +113,93 @@ class PeriodController {
       @RequestParam(required = false) UUID crewMemberId,
       @RequestParam(required = false) String code) {
     return violations.violations(id, severity, crewMemberId, code);
+  }
+
+  @GetMapping("/{id}/summary")
+  @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
+  @Operation(
+      summary = "Ringkasan periode",
+      description =
+          "Jumlah pairing ACTIVE, kursi menurut komplemen dan yang terisi, jumlah ERROR dan"
+              + " WARNING periode, serta jam terbang tiap kru yang bertugas.")
+  @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
+  PeriodSummaryResponse summary(@PathVariable UUID id) {
+    return summaries.summary(id);
+  }
+
+  @PostMapping("/{id}/publish")
+  @PreAuthorize("hasRole('SCHEDULER')")
+  @Operation(
+      summary = "Menerbitkan periode",
+      description =
+          "DRAFT menjadi PUBLISHED bila tidak ada pelanggaran ERROR dan, bila"
+              + " publish.require-full-complement aktif, tidak ada COMPLEMENT_INCOMPLETE."
+              + " Mengirim notifikasi ROSTER_PUBLISHED ke kru yang bertugas. Wajib If-Match;"
+              + " mendukung Idempotency-Key.")
+  @ErrorResponses({
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.MALFORMED_REQUEST,
+    ErrorCode.VALIDATION_FAILED,
+    ErrorCode.PERIOD_HAS_ERRORS,
+    ErrorCode.STATE_TRANSITION_INVALID,
+    ErrorCode.VERSION_CONFLICT,
+    ErrorCode.PRECONDITION_REQUIRED,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED
+  })
+  ResponseEntity<PeriodResponse> publish(
+      @PathVariable UUID id,
+      @RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch,
+      @Parameter(description = "Kunci idempotensi dari klien")
+          @RequestHeader(name = IdempotencyService.HEADER, required = false)
+          String idempotencyKey) {
+    Outcome<PeriodResponse> outcome =
+        lifecycle.publish(id, ETags.expectedVersion(ifMatch), idempotencyKey);
+    ResponseEntity.BodyBuilder response =
+        ResponseEntity.ok().eTag(ETags.of(outcome.body().version()));
+    if (outcome.replayed()) {
+      response.header(IdempotencyService.REPLAYED_HEADER, "true");
+    }
+    return response.body(outcome.body());
+  }
+
+  @PostMapping("/{id}/reopen")
+  @PreAuthorize("hasRole('ADMIN')")
+  @Operation(
+      summary = "Membuka kembali periode terbit",
+      description = "PUBLISHED menjadi DRAFT. Alasan wajib dan dicatat di audit. Wajib If-Match.")
+  @ErrorResponses({
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.VALIDATION_FAILED,
+    ErrorCode.MALFORMED_REQUEST,
+    ErrorCode.STATE_TRANSITION_INVALID,
+    ErrorCode.VERSION_CONFLICT,
+    ErrorCode.PRECONDITION_REQUIRED
+  })
+  ResponseEntity<PeriodResponse> reopen(
+      @PathVariable UUID id,
+      @RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch,
+      @Valid @RequestBody ReopenRequest request) {
+    return ETags.ok(lifecycle.reopen(id, ETags.expectedVersion(ifMatch), request.reason()));
+  }
+
+  @PostMapping("/{id}/archive")
+  @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
+  @Operation(
+      summary = "Mengarsipkan periode",
+      description = "PUBLISHED menjadi ARCHIVED dan hanya bisa dibaca. Wajib If-Match.")
+  @ErrorResponses({
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.MALFORMED_REQUEST,
+    ErrorCode.STATE_TRANSITION_INVALID,
+    ErrorCode.VERSION_CONFLICT,
+    ErrorCode.PRECONDITION_REQUIRED
+  })
+  ResponseEntity<PeriodResponse> archive(
+      @PathVariable UUID id,
+      @RequestHeader(name = ETags.IF_MATCH, required = false) String ifMatch) {
+    return ETags.ok(lifecycle.archive(id, ETags.expectedVersion(ifMatch)));
   }
 }

@@ -2723,7 +2723,7 @@
     "/api/v1/audit-events" : {
       "get" : {
         "description" : "Terbaru dulu; urutan tidak bisa diubah. since eksklusif, from/to = [from, to). before/after hanya ada di detail.",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "periodId",
@@ -2762,7 +2762,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ASSIGNMENT_CREATED", "ASSIGNMENT_UPDATED", "ASSIGNMENT_DELETED", "PAIRING_CREATED", "PAIRING_UPDATED", "PAIRING_DELETED", "FLIGHT_CREATED", "FLIGHT_UPDATED", "FLIGHT_DELETED", "PERIOD_CREATED", "CREW_CREATED", "CREW_UPDATED", "QUALIFICATION_ADDED", "QUALIFICATION_REMOVED", "CREDENTIAL_CREATED", "CREDENTIAL_UPDATED", "ABSENCE_CREATED", "ABSENCE_DELETED", "USER_CREATED", "USER_UPDATED", "LOGIN_SUCCEEDED", "LOGIN_FAILED", "REFRESH_TOKEN_REUSED", "AIRPORT_CREATED", "AIRPORT_UPDATED", "AIRCRAFT_TYPE_CREATED", "AIRCRAFT_TYPE_UPDATED", "COMPLEMENTS_REPLACED" ]
+            "enum" : [ "ASSIGNMENT_CREATED", "ASSIGNMENT_UPDATED", "ASSIGNMENT_DELETED", "PAIRING_CREATED", "PAIRING_UPDATED", "PAIRING_DELETED", "FLIGHT_CREATED", "FLIGHT_UPDATED", "FLIGHT_DELETED", "PERIOD_CREATED", "PERIOD_PUBLISHED", "PERIOD_REOPENED", "PERIOD_ARCHIVED", "CREW_CREATED", "CREW_UPDATED", "QUALIFICATION_ADDED", "QUALIFICATION_REMOVED", "CREDENTIAL_CREATED", "CREDENTIAL_UPDATED", "ABSENCE_CREATED", "ABSENCE_DELETED", "USER_CREATED", "USER_UPDATED", "LOGIN_SUCCEEDED", "LOGIN_FAILED", "REFRESH_TOKEN_REUSED", "AIRPORT_CREATED", "AIRPORT_UPDATED", "AIRCRAFT_TYPE_CREATED", "AIRCRAFT_TYPE_UPDATED", "COMPLEMENTS_REPLACED" ]
           }
         }, {
           "description" : "Hanya kejadian setelah instan ini",
@@ -5464,6 +5464,170 @@
         "tags" : [ "crew" ]
       }
     },
+    "/api/v1/crew-members/{id}/limits" : {
+      "get" : {
+        "description" : "Seperti /me/limits, menghitung semua penugasan termasuk periode DRAFT. Kru hanya untuk dirinya sendiri (sama dengan /me/limits); kru lain NOT_FOUND.",
+        "operationId" : "crewLimits",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "example" : "2027-01-20",
+          "in" : "query",
+          "name" : "asOf",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LimitsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Sisa batas jam terbang kru tertentu",
+        "tags" : [ "schedule" ]
+      }
+    },
     "/api/v1/crew-members/{id}/qualifications" : {
       "get" : {
         "description" : "Kru hanya untuk datanya sendiri.",
@@ -6014,6 +6178,192 @@
         },
         "summary" : "Menghapus type rating",
         "tags" : [ "crew" ]
+      }
+    },
+    "/api/v1/crew-members/{id}/schedule" : {
+      "get" : {
+        "description" : "Seperti /me/schedule, termasuk periode DRAFT. Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 92 hari. Kru hanya untuk dirinya sendiri (sama dengan /me/schedule); kru lain NOT_FOUND.",
+        "operationId" : "crewSchedule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "example" : "2027-01-01",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "example" : "2027-01-31",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Jadwal kru tertentu",
+        "tags" : [ "schedule" ]
       }
     },
     "/api/v1/flights" : {
@@ -7039,6 +7389,701 @@
         },
         "summary" : "Mengubah penerbangan",
         "tags" : [ "flights" ]
+      }
+    },
+    "/api/v1/me/limits" : {
+      "get" : {
+        "description" : "R01 sampai R04 pada akhir hari asOf (default hari ini dalam calendar-zone), dihitung dari periode yang sudah terbit. Kru kabin: applicable false dan limits kosong.",
+        "operationId" : "myLimits",
+        "parameters" : [ {
+          "example" : "2027-01-20",
+          "in" : "query",
+          "name" : "asOf",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LimitsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Sisa batas jam terbang kru yang sedang login",
+        "tags" : [ "schedule" ]
+      }
+    },
+    "/api/v1/me/schedule" : {
+      "get" : {
+        "description" : "Pairing, duty, leg, dan absensi dari periode yang sudah terbit (PUBLISHED atau ARCHIVED). Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 92 hari. NOT_FOUND bila akun tidak terhubung ke kru.",
+        "operationId" : "mySchedule",
+        "parameters" : [ {
+          "example" : "2027-01-01",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "example" : "2027-01-31",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Jadwal kru yang sedang login",
+        "tags" : [ "schedule" ]
+      }
+    },
+    "/api/v1/notifications" : {
+      "get" : {
+        "description" : "Terbaru dulu. unread=true hanya yang belum dibaca. Tidak mendukung sort.",
+        "operationId" : "list_8",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "unread",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "Nomor halaman, mulai 0",
+          "example" : 0,
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Ukuran halaman, maksimal 200",
+          "example" : 20,
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Kolom dan arah pengurutan, contoh `name,asc`",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseNotificationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Notifikasi milik pengguna yang login",
+        "tags" : [ "notifications" ]
+      }
+    },
+    "/api/v1/notifications/read-all" : {
+      "post" : {
+        "operationId" : "readAll",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Menandai semua notifikasi dibaca",
+        "tags" : [ "notifications" ]
+      }
+    },
+    "/api/v1/notifications/{id}/read" : {
+      "post" : {
+        "description" : "Aman diulang. Notifikasi milik pengguna lain dijawab NOT_FOUND.",
+        "operationId" : "read",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Menandai satu notifikasi dibaca",
+        "tags" : [ "notifications" ]
       }
     },
     "/api/v1/pairings" : {
@@ -8675,6 +9720,877 @@
           }
         },
         "summary" : "Detail periode roster",
+        "tags" : [ "roster-periods" ]
+      }
+    },
+    "/api/v1/roster-periods/{id}/archive" : {
+      "post" : {
+        "description" : "PUBLISHED menjadi ARCHIVED dan hanya bisa dibaca. Wajib If-Match.",
+        "operationId" : "archive",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "STATE_TRANSITION_INVALID" : {
+                    "value" : {
+                      "code" : "STATE_TRANSITION_INVALID",
+                      "message" : "Perubahan status ini tidak diizinkan dari status saat ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VERSION_CONFLICT" : {
+                    "value" : {
+                      "code" : "VERSION_CONFLICT",
+                      "currentVersion" : 4,
+                      "message" : "Data sudah diubah pengguna lain. Muat ulang lalu coba lagi.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VERSION_CONFLICT, STATE_TRANSITION_INVALID"
+          },
+          "428" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "PRECONDITION_REQUIRED" : {
+                    "value" : {
+                      "code" : "PRECONDITION_REQUIRED",
+                      "message" : "Header If-Match wajib dikirim untuk perubahan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 428,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "PRECONDITION_REQUIRED"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Mengarsipkan periode",
+        "tags" : [ "roster-periods" ]
+      }
+    },
+    "/api/v1/roster-periods/{id}/publish" : {
+      "post" : {
+        "description" : "DRAFT menjadi PUBLISHED bila tidak ada pelanggaran ERROR dan, bila publish.require-full-complement aktif, tidak ada COMPLEMENT_INCOMPLETE. Mengirim notifikasi ROSTER_PUBLISHED ke kru yang bertugas. Wajib If-Match; mendukung Idempotency-Key.",
+        "operationId" : "publish",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Kunci idempotensi dari klien",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "STATE_TRANSITION_INVALID" : {
+                    "value" : {
+                      "code" : "STATE_TRANSITION_INVALID",
+                      "message" : "Perubahan status ini tidak diizinkan dari status saat ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VERSION_CONFLICT" : {
+                    "value" : {
+                      "code" : "VERSION_CONFLICT",
+                      "currentVersion" : 4,
+                      "message" : "Data sudah diubah pengguna lain. Muat ulang lalu coba lagi.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VERSION_CONFLICT, STATE_TRANSITION_INVALID"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "IDEMPOTENCY_KEY_REUSED" : {
+                    "value" : {
+                      "code" : "IDEMPOTENCY_KEY_REUSED",
+                      "message" : "Idempotency-Key ini sudah dipakai untuk permintaan dengan isi berbeda.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 422,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "PERIOD_HAS_ERRORS" : {
+                    "value" : {
+                      "code" : "PERIOD_HAS_ERRORS",
+                      "message" : "Periode belum bisa diterbitkan karena masih ada pelanggaran ERROR atau komplemen yang belum penuh.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 422,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "PERIOD_HAS_ERRORS, IDEMPOTENCY_KEY_REUSED"
+          },
+          "428" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "PRECONDITION_REQUIRED" : {
+                    "value" : {
+                      "code" : "PRECONDITION_REQUIRED",
+                      "message" : "Header If-Match wajib dikirim untuk perubahan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 428,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "PRECONDITION_REQUIRED"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Menerbitkan periode",
+        "tags" : [ "roster-periods" ]
+      }
+    },
+    "/api/v1/roster-periods/{id}/reopen" : {
+      "post" : {
+        "description" : "PUBLISHED menjadi DRAFT. Alasan wajib dan dicatat di audit. Wajib If-Match.",
+        "operationId" : "reopen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PeriodReopenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "STATE_TRANSITION_INVALID" : {
+                    "value" : {
+                      "code" : "STATE_TRANSITION_INVALID",
+                      "message" : "Perubahan status ini tidak diizinkan dari status saat ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VERSION_CONFLICT" : {
+                    "value" : {
+                      "code" : "VERSION_CONFLICT",
+                      "currentVersion" : 4,
+                      "message" : "Data sudah diubah pengguna lain. Muat ulang lalu coba lagi.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VERSION_CONFLICT, STATE_TRANSITION_INVALID"
+          },
+          "428" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "PRECONDITION_REQUIRED" : {
+                    "value" : {
+                      "code" : "PRECONDITION_REQUIRED",
+                      "message" : "Header If-Match wajib dikirim untuk perubahan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 428,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "PRECONDITION_REQUIRED"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Membuka kembali periode terbit",
+        "tags" : [ "roster-periods" ]
+      }
+    },
+    "/api/v1/roster-periods/{id}/summary" : {
+      "get" : {
+        "description" : "Jumlah pairing ACTIVE, kursi menurut komplemen dan yang terisi, jumlah ERROR dan WARNING periode, serta jam terbang tiap kru yang bertugas.",
+        "operationId" : "summary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Ringkasan periode",
         "tags" : [ "roster-periods" ]
       }
     },
@@ -10580,6 +12496,67 @@
         },
         "required" : [ "legs" ]
       },
+      "LimitUsage" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "example" : "FLIGHT_TIME_7D"
+          },
+          "label" : {
+            "type" : "string",
+            "example" : "Jam terbang 7 hari"
+          },
+          "limitMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 1800
+          },
+          "remainingMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Negatif bila batas terlampaui",
+            "example" : 180
+          },
+          "usedMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 1620
+          },
+          "windowEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "windowStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "LimitsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applicable" : {
+            "type" : "boolean",
+            "description" : "false untuk kru kabin; limits kosong"
+          },
+          "asOf" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-20"
+          },
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "limits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LimitUsage"
+            }
+          }
+        }
+      },
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -10617,6 +12594,40 @@
           "username" : {
             "type" : "string",
             "example" : "ad-1003"
+          }
+        }
+      },
+      "NotificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "payload" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/JsonNode",
+            "description" : "Id terkait, misalnya periodId, pairingId, assignmentId"
+          },
+          "readAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "Roster 2027-01 sudah terbit"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CREDENTIAL_EXPIRING", "ROSTER_PUBLISHED", "ASSIGNMENT_CHANGED", "SWAP_REQUESTED", "SWAP_DECIDED", "LEAVE_DECIDED" ],
+            "example" : "ROSTER_PUBLISHED"
           }
         }
       },
@@ -10722,6 +12733,20 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/FlightResponse"
+            }
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "PageResponseNotificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationResponse"
             }
           },
           "page" : {
@@ -10931,6 +12956,45 @@
           }
         }
       },
+      "PeriodCrewHours" : {
+        "type" : "object",
+        "properties" : {
+          "assignments" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 5
+          },
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1001"
+          },
+          "flightMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Jam blok leg yang berangkat dalam tanggal periode, dalam menit",
+            "example" : 1620
+          },
+          "fullName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PeriodReopenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "example" : "Koreksi jadwal karena perubahan armada",
+            "maxLength" : 200,
+            "minLength" : 5
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "PeriodRequest" : {
         "type" : "object",
         "properties" : {
@@ -10991,6 +13055,62 @@
             "type" : "integer",
             "format" : "int64",
             "example" : 0
+          }
+        }
+      },
+      "PeriodSlotCounts" : {
+        "type" : "object",
+        "properties" : {
+          "filled" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 146
+          },
+          "required" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Kursi menurut komplemen",
+            "example" : 540
+          }
+        }
+      },
+      "PeriodSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "crew" : {
+            "type" : "array",
+            "description" : "Kru yang punya penugasan, urut nomor pegawai",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodCrewHours"
+            }
+          },
+          "errors" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 0
+          },
+          "pairings" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pairing ACTIVE pada periode",
+            "example" : 120
+          },
+          "periodId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "slots" : {
+            "$ref" : "#/components/schemas/PeriodSlotCounts"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ],
+            "example" : "DRAFT"
+          },
+          "warnings" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 137
           }
         }
       },
@@ -11075,6 +13195,144 @@
           }
         },
         "required" : [ "refreshToken" ]
+      },
+      "ScheduleAbsence" : {
+        "type" : "object",
+        "properties" : {
+          "endDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-22"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-20"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ANNUAL_LEAVE", "SICK", "TRAINING", "OTHER" ],
+            "example" : "ANNUAL_LEAVE"
+          }
+        }
+      },
+      "ScheduleDuty" : {
+        "type" : "object",
+        "properties" : {
+          "dutyNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 1
+          },
+          "fdpMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 435
+          },
+          "flightMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "example" : 290
+          },
+          "legs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleLeg"
+            }
+          },
+          "release" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "report" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ScheduleItem" : {
+        "type" : "object",
+        "properties" : {
+          "duties" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleDuty"
+            }
+          },
+          "pairingCode" : {
+            "type" : "string",
+            "example" : "P2701-014"
+          },
+          "pairingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "periodId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "FIRST_OFFICER"
+          }
+        }
+      },
+      "ScheduleLeg" : {
+        "type" : "object",
+        "properties" : {
+          "arrival" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "departure" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "destination" : {
+            "type" : "string",
+            "example" : "SUB"
+          },
+          "flightNo" : {
+            "type" : "string",
+            "example" : "AD201"
+          },
+          "origin" : {
+            "type" : "string",
+            "example" : "CGK"
+          }
+        }
+      },
+      "ScheduleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "absences" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleAbsence"
+            }
+          },
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-01"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            }
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-31"
+          }
+        }
       },
       "TokenResponse" : {
         "type" : "object",

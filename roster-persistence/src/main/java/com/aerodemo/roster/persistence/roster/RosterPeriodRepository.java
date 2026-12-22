@@ -21,4 +21,9 @@ public interface RosterPeriodRepository
   @Lock(LockModeType.PESSIMISTIC_READ)
   @Query("select p from RosterPeriod p where p.id = :id")
   Optional<RosterPeriod> findForRosterWrite(@Param("id") UUID id);
+
+  /** Exclusive lock for a status change: waits for running roster writes (PRD 15.1 item 3). */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select p from RosterPeriod p where p.id = :id")
+  Optional<RosterPeriod> findForStatusChange(@Param("id") UUID id);
 }
