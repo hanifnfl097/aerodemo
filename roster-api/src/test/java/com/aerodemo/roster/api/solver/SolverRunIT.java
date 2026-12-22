@@ -1,6 +1,7 @@
 package com.aerodemo.roster.api.solver;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -304,6 +305,37 @@ class SolverRunIT extends RosterFixtures {
     MvcResult again = accept(id, Map.of("mode", "ALL"));
     assertThat((List<?>) read(again, "$.created")).isEmpty();
     assertThat((List<?>) read(again, "$.rejected")).hasSize(6);
+  }
+
+  /** PRD 13.5 blocks deleting a pairing only for assignments; suggestions go with the pairing. */
+  @Test
+  void aPairingWithSuggestionsButNoAssignmentsCanBeDeleted() throws Exception {
+    UUID pairing = pairingId("P2701-T7-1");
+    UUID id = requestRun(Map.of());
+    finish(id, List.of(suggestion("P2701-T7-1", "AD-1001", Position.CAPTAIN, 1)));
+    String etag =
+        mockMvc
+            .perform(as(SCHEDULER, get("/api/v1/pairings/" + pairing)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getHeader(HttpHeaders.ETAG);
+
+    mockMvc
+        .perform(
+            as(SCHEDULER, delete("/api/v1/pairings/" + pairing)).header(HttpHeaders.IF_MATCH, etag))
+        .andExpect(status().isNoContent());
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from solver_suggestions where solver_run_id = ?",
+                Integer.class,
+                id))
+        .isZero();
+    mockMvc
+        .perform(as(SCHEDULER, get("/api/v1/solver-runs/" + id)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SUCCEEDED"));
   }
 
   @Test

@@ -231,6 +231,7 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **`contract.yml`** memakai `oasdiff/oasdiff-action/breaking` (GitHub Action, bukan dependensi build) dengan `fail-on: ERR`, tanpa mengunggah spesifikasi ke luar CI.
     - **Koleksi Postman dan berkas `.http`** dibuat dari `openapi.json`; kata sandi demo tidak ditulis di repo.
     - **Job `credential-reminders`** (PRD 18.3) ditunda ke M6 bersama fitur kredensial; tiga job lain sudah berjalan di M5 dengan advisory lock.
+68. **Migrasi `V13__suggestion_pairing_cascade.sql`:** FK `solver_suggestions.pairing_id` menjadi `ON DELETE CASCADE`. Dengan `RESTRICT` dari V6, pairing yang pernah diberi usulan oleh solver tidak bisa dihapus lagi. Padahal PRD 13.5 hanya melarang penghapusan bila masih ada penugasan, sehingga API menjawab 500. Ditemukan saat pemeriksaan compose M5. Usulan untuk pairing yang sudah tidak ada memang tidak bisa diterima, sedangkan run dan auditnya tetap ada.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

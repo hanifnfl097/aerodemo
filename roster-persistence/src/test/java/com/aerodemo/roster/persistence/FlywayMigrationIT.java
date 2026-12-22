@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** PRD 8: migrations V1 to V12 build the schema of PRD 7 and its constraints hold. */
+/** PRD 8: migrations V1 to V13 build the schema of PRD 7 and its constraints hold. */
 @PersistenceIntegrationTest
 class FlywayMigrationIT {
 
@@ -150,6 +150,36 @@ class FlywayMigrationIT {
     assertThatThrownBy(() -> jdbc.update(insert, period, user, "RUNNING"))
         .satisfies(e -> assertThat(sqlState(e)).isEqualTo(UNIQUE_VIOLATION))
         .hasMessageContaining("ux_solver_runs_active_period");
+  }
+
+  /** V13: deleting a pairing removes its solver suggestions; the run itself stays. */
+  @Test
+  void solverSuggestionsFollowTheirPairing() {
+    insertUser("scheduler9", "SCHEDULER", null);
+    UUID user =
+        jdbc.queryForObject("select id from users where username = 'scheduler9'", UUID.class);
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID pairing = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID run =
+        jdbc.queryForObject(
+            "insert into solver_runs (roster_period_id, requested_by, status)"
+                + " values (?, ?, 'SUCCEEDED') returning id",
+            UUID.class,
+            period,
+            user);
+    jdbc.update(
+        "insert into solver_suggestions (solver_run_id, pairing_id, crew_member_id, position,"
+            + " slot_no) values (?, ?, ?, 'CAPTAIN', 1)",
+        run,
+        pairing,
+        crew);
+
+    jdbc.update("delete from pairings where id = ?", pairing);
+
+    assertThat(jdbc.queryForObject("select count(*) from solver_suggestions", Integer.class))
+        .isZero();
+    assertThat(jdbc.queryForObject("select count(*) from solver_runs", Integer.class)).isOne();
   }
 
   /** V11: an assignment is offered in at most one open swap request. */
