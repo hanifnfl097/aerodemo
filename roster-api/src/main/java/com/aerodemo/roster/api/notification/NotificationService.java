@@ -10,11 +10,13 @@ import com.aerodemo.roster.api.notification.NotificationDtos.NotificationRespons
 import com.aerodemo.roster.persistence.notification.NotificationStore;
 import com.aerodemo.roster.persistence.notification.NotificationStore.NewNotification;
 import com.aerodemo.roster.persistence.notification.NotificationType;
+import com.aerodemo.roster.persistence.request.LeaveRequest;
 import com.aerodemo.roster.persistence.roster.RosterPairing;
 import com.aerodemo.roster.persistence.roster.RosterPeriod;
 import com.aerodemo.roster.persistence.rules.RuleSettings;
 import com.aerodemo.roster.persistence.user.UserAccount;
 import com.aerodemo.roster.persistence.user.UserAccountRepository;
+import com.aerodemo.roster.persistence.user.UserRole;
 import com.aerodemo.roster.rules.Position;
 import java.time.Clock;
 import java.time.Instant;
@@ -136,6 +138,121 @@ public class NotificationService {
                           json(payload),
                           null)));
             });
+  }
+
+  /** LEAVE_DECIDED to the requesting crew member (PRD 18.2, no dedup key). */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void leaveDecided(LeaveRequest leave) {
+    users
+        .findByCrewMemberId(leave.getCrewMemberId())
+        .ifPresent(
+            user -> {
+              Map<String, Object> attributes = new LinkedHashMap<>();
+              attributes.put(
+                  "type", messages.text("absenceType." + leave.getType().name(), Map.of()));
+              attributes.put("startDate", leave.getStartDate());
+              attributes.put("endDate", leave.getEndDate());
+              attributes.put(
+                  "note", leave.getDecisionNote() == null ? "" : leave.getDecisionNote());
+              Map<String, Object> payload = new LinkedHashMap<>();
+              payload.put("leaveRequestId", leave.getId());
+              payload.put("status", leave.getStatus().name());
+              store.insertAll(
+                  List.of(
+                      new NewNotification(
+                          user.getId(),
+                          NotificationType.LEAVE_DECIDED,
+                          messages.text("notification.LEAVE_DECIDED.title", attributes),
+                          messages.text(
+                              "notification.LEAVE_DECIDED." + leave.getStatus().name() + ".body",
+                              attributes),
+                          json(payload),
+                          null)));
+            });
+  }
+
+  /** SWAP_REQUESTED to the target crew member when a swap is created (PRD 18.2). */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void swapRequestedToTarget(
+      UUID targetCrewMemberId, RosterPairing pairing, Position position, UUID swapId) {
+    List<UserAccount> recipients =
+        users.findByCrewMemberId(targetCrewMemberId).map(List::of).orElse(List.of());
+    swapNotifications(
+        NotificationType.SWAP_REQUESTED,
+        "notification.SWAP_REQUESTED.title",
+        "notification.SWAP_REQUESTED.TARGET.body",
+        recipients,
+        pairing,
+        position,
+        swapId,
+        null);
+  }
+
+  /** SWAP_REQUESTED to every enabled scheduler once the target accepts (PRD 18.2). */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void swapRequestedToSchedulers(RosterPairing pairing, Position position, UUID swapId) {
+    swapNotifications(
+        NotificationType.SWAP_REQUESTED,
+        "notification.SWAP_REQUESTED.title",
+        "notification.SWAP_REQUESTED.SCHEDULER.body",
+        users.findByRoleAndEnabledTrueOrderByUsername(UserRole.SCHEDULER),
+        pairing,
+        position,
+        swapId,
+        null);
+  }
+
+  /**
+   * SWAP_DECIDED to the requester and the target (PRD 18.2). {@code outcome} is APPROVED, REJECTED,
+   * DECLINED, CANCELLED or EXPIRED and picks the text.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void swapDecided(
+      String outcome,
+      Collection<UUID> crewMemberIds,
+      RosterPairing pairing,
+      Position position,
+      UUID swapId) {
+    swapNotifications(
+        NotificationType.SWAP_DECIDED,
+        "notification.SWAP_DECIDED.title",
+        "notification.SWAP_DECIDED." + outcome + ".body",
+        users.findByCrewMemberIdIn(crewMemberIds),
+        pairing,
+        position,
+        swapId,
+        outcome);
+  }
+
+  private void swapNotifications(
+      NotificationType type,
+      String titleKey,
+      String bodyKey,
+      List<UserAccount> recipients,
+      RosterPairing pairing,
+      Position position,
+      UUID swapId,
+      String outcome) {
+    if (recipients.isEmpty()) {
+      return;
+    }
+    Map<String, Object> attributes =
+        Map.of(
+            "pairing", pairing.getCode(),
+            "position", messages.text("position." + position.name(), Map.of()),
+            "date", pairing.getSpanStart().atZone(settings.zone()).toLocalDate());
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("swapRequestId", swapId);
+    payload.put("pairingId", pairing.getId());
+    if (outcome != null) {
+      payload.put("outcome", outcome);
+    }
+    String title = messages.text(titleKey, attributes);
+    String body = messages.text(bodyKey, attributes);
+    store.insertAll(
+        recipients.stream()
+            .map(user -> new NewNotification(user.getId(), type, title, body, json(payload), null))
+            .toList());
   }
 
   /** The caller's notifications, newest first. */
