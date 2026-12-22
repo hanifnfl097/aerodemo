@@ -22,6 +22,9 @@ public class SwapRequest extends VersionedEntity {
   @Column(name = "requester_assignment_id", nullable = false, updatable = false)
   private UUID requesterAssignmentId;
 
+  @Column(name = "requester_crew_member_id", nullable = false, updatable = false)
+  private UUID requesterCrewMemberId;
+
   @Column(name = "target_crew_member_id", nullable = false, updatable = false)
   private UUID targetCrewMemberId;
 
@@ -55,12 +58,14 @@ public class SwapRequest extends VersionedEntity {
 
   public SwapRequest(
       UUID requesterAssignmentId,
+      UUID requesterCrewMemberId,
       UUID targetCrewMemberId,
       UUID counterAssignmentId,
       String reason,
       String validationSnapshot,
       Instant expiresAt) {
     this.requesterAssignmentId = requesterAssignmentId;
+    this.requesterCrewMemberId = requesterCrewMemberId;
     this.targetCrewMemberId = targetCrewMemberId;
     this.counterAssignmentId = counterAssignmentId;
     this.reason = reason;
@@ -94,6 +99,11 @@ public class SwapRequest extends VersionedEntity {
 
   public UUID getRequesterAssignmentId() {
     return requesterAssignmentId;
+  }
+
+  /** The crew member who asked (V12); the requester assignment changes hands on approval. */
+  public UUID getRequesterCrewMemberId() {
+    return requesterCrewMemberId;
   }
 
   public UUID getTargetCrewMemberId() {

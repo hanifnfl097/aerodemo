@@ -61,6 +61,18 @@ roster:
     min-layover-gap: PT10H30M
   idempotency:
     ttl: PT24H
+  # PRD 13.9 and 7.6: 48 hours notice before the first departure; open requests expire then, or
+  # 7 days after they were made, whichever comes first.
+  swap:
+    min-notice: PT48H
+    max-pending: P7D
+  # PRD 18.3 jobs, cron in the calendar zone. credential-reminders follows in M6.
+  jobs:
+    enabled: true
+    swap-expiry-cron: "0 */10 * * * *"
+    idempotency-cleanup-cron: "0 0 3 * * *"
+    refresh-token-cleanup-cron: "0 10 3 * * *"
+    refresh-token-retention: P30D
   http:
     max-request-body: 1MB
 

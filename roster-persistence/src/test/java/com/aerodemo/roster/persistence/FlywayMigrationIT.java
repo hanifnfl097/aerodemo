@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** PRD 8: migrations V1 to V11 build the schema of PRD 7 and its constraints hold. */
+/** PRD 8: migrations V1 to V12 build the schema of PRD 7 and its constraints hold. */
 @PersistenceIntegrationTest
 class FlywayMigrationIT {
 
@@ -163,16 +163,43 @@ class FlywayMigrationIT {
         insertAssignment(pairing, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
     String insert =
         """
-        insert into swap_requests (requester_assignment_id, target_crew_member_id, status,
-                                   expires_at)
-        values (?, ?, ?, timestamptz '2027-01-13T01:00:00Z')
+        insert into swap_requests (requester_assignment_id, requester_crew_member_id,
+                                   target_crew_member_id, status, expires_at)
+        values (?, ?, ?, ?, timestamptz '2027-01-13T01:00:00Z')
         """;
-    jdbc.update(insert, assignment, target, "REJECTED");
-    jdbc.update(insert, assignment, target, "PENDING_PEER");
+    jdbc.update(insert, assignment, crew, target, "REJECTED");
+    jdbc.update(insert, assignment, crew, target, "PENDING_PEER");
 
-    assertThatThrownBy(() -> jdbc.update(insert, assignment, target, "PENDING_SCHEDULER"))
+    assertThatThrownBy(() -> jdbc.update(insert, assignment, crew, target, "PENDING_SCHEDULER"))
         .satisfies(e -> assertThat(sqlState(e)).isEqualTo(UNIQUE_VIOLATION))
         .hasMessageContaining("ux_swap_requests_open_assignment");
+  }
+
+  /** V12: a swap request names its requester and goes away with the assignments it names. */
+  @Test
+  void swapRequestsFollowTheirAssignments() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID target = insertCrew("AD-9002", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID pairing = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID other = insertPairing(period, "P-2", "2027-01-16T01:00:00Z", "2027-01-16T05:00:00Z");
+    UUID requested =
+        insertAssignment(pairing, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID counter =
+        insertAssignment(other, target, 1, "2027-01-16T01:00:00Z", "2027-01-16T05:00:00Z");
+    String insert =
+        """
+        insert into swap_requests (requester_assignment_id, requester_crew_member_id,
+                                   target_crew_member_id, counter_assignment_id, status, expires_at)
+        values (?, ?, ?, ?, 'APPROVED', timestamptz '2027-01-13T01:00:00Z')
+        """;
+
+    assertThatThrownBy(() -> jdbc.update(insert, requested, null, target, counter))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo("23502"));
+    jdbc.update(insert, requested, crew, target, counter);
+    jdbc.update("delete from assignments where id = ?", counter);
+
+    assertThat(jdbc.queryForObject("select count(*) from swap_requests", Integer.class)).isZero();
   }
 
   @Test

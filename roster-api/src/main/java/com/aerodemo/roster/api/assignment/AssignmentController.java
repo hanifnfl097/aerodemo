@@ -135,13 +135,16 @@ class AssignmentController {
   @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Menghapus penugasan",
-      description = "Pada periode PUBLISHED kirim query changeReason (5 sampai 200 karakter).")
+      description =
+          "Pada periode PUBLISHED kirim query changeReason (5 sampai 200 karakter). Penugasan"
+              + " yang masih ada di permintaan tukar jadwal terbuka: 409 STATE_TRANSITION_INVALID.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
     ErrorCode.VALIDATION_FAILED,
     ErrorCode.MALFORMED_REQUEST,
     ErrorCode.PERIOD_NOT_EDITABLE,
+    ErrorCode.STATE_TRANSITION_INVALID,
     ErrorCode.VERSION_CONFLICT,
     ErrorCode.PRECONDITION_REQUIRED
   })

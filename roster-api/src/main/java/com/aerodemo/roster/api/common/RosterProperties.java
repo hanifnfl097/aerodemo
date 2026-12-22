@@ -25,7 +25,8 @@ public record RosterProperties(
     @Valid @NotNull Docs docs,
     @Valid @NotNull Pairing pairing,
     @Valid @NotNull Idempotency idempotency,
-    @Valid @NotNull Http http) {
+    @Valid @NotNull Http http,
+    @Valid @NotNull Swap swap) {
 
   /**
    * PRD 7.4 leg gaps: inside one duty and between duties ({@code min-layover-gap}, ADR 0002 item
@@ -37,6 +38,12 @@ public record RosterProperties(
       return new PairingLegRules.Limits(minTurnaround, minLayoverGap);
     }
   }
+
+  /**
+   * PRD 13.9 and 7.6: a swap needs {@code minNotice} before the first departure, and an open
+   * request expires at the earlier of that moment and {@code maxPending} after it was made.
+   */
+  public record Swap(@NotNull Duration minNotice, @NotNull Duration maxPending) {}
 
   /** Lifetime of a stored Idempotency-Key response (PRD 7.7: 24 hours). */
   public record Idempotency(@NotNull Duration ttl) {}

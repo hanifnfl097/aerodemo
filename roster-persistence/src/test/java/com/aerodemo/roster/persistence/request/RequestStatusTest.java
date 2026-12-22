@@ -102,7 +102,14 @@ class RequestStatusTest {
   @Test
   void swapAcceptKeepsDecisionFieldsEmpty() {
     SwapRequest swap =
-        new SwapRequest(UUID.randomUUID(), UUID.randomUUID(), null, null, "{}", AT.plusSeconds(60));
+        new SwapRequest(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            null,
+            null,
+            "{}",
+            AT.plusSeconds(60));
     swap.moveTo(SwapStatus.PENDING_SCHEDULER, USER, AT, null);
     assertThat(swap.getDecidedAt()).isNull();
 
