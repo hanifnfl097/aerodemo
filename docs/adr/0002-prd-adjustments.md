@@ -191,6 +191,46 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - `remainingMinutes` bisa negatif bila batas terlampaui.
     - Label berbahasa Indonesia dari `messages_id.properties`.
 
+### Tambahan M5
+
+48. **Satu sumber konfigurasi aturan untuk API dan solver.** `roster.rules.*`, `roster.duty.*`, dan `roster.calendar-zone` pindah ke `roster-persistence/src/main/resources/roster-defaults.yml`, yang di-`spring.config.import` oleh kedua aplikasi. Pembuat bean `RuleSettings` dan pemeriksaan konsistensinya pindah ke `RuleSettingsConfig` di persistence. Solver dan API tidak mungkin memakai angka berbeda (CLAUDE.md aturan 4); variabel lingkungan tetap bisa menimpa keduanya.
+49. **Indeks unik parsial `ux_solver_runs_active_period` (V11)**: paling banyak satu run `QUEUED` atau `RUNNING` per periode. Pemeriksaan di service menjawab `SOLVER_RUN_ACTIVE`; indeks ini pagar saat dua permintaan balapan, dan pelanggarannya juga diterjemahkan ke `SOLVER_RUN_ACTIVE`.
+50. **Indeks unik parsial `ux_swap_requests_open_assignment` (V11)**: satu penugasan hanya bisa ditawarkan di satu tukar jadwal yang masih terbuka. Permintaan kedua dijawab 409 `DUPLICATE_RESOURCE`. PRD tidak mengatur, tetapi dua permintaan terbuka atas penugasan yang sama tidak mungkin keduanya disetujui.
+51. **Kolom baru `swap_requests.requester_crew_member_id` dan FK `ON DELETE CASCADE` (V12).** Penyimpangan skema dari PRD 7.6:
+    - **Kolom pemohon.** PRD hanya menyimpan `requester_assignment_id`. Sesudah tukar disetujui, penugasan itu milik target, sehingga pemohon tidak lagi bisa diturunkan dari penugasan. Daftar "tukar jadwal saya", notifikasi keputusan, dan pemeriksaan pihak membutuhkan pemohon yang tetap. Baris lama diisi dari penugasannya, lalu kolom dibuat `NOT NULL`, dengan indeks `(requester_crew_member_id, status)`.
+    - **CASCADE.** `requester_assignment_id` dan `counter_assignment_id` sebelumnya `RESTRICT`, sehingga penugasan dengan riwayat tukar tidak pernah bisa dihapus. Riwayat tetap ada di audit.
+    - **Penghapusan penugasan selama tukar masih terbuka** dijawab 409 `STATE_TRANSITION_INVALID`, supaya permintaan yang sedang berjalan tidak hilang diam-diam. Scheduler menolak permintaannya dulu.
+52. **Jendela tujuh hari solver mengikuti `roster.rules.flight-time.week-mode`.** Untuk `ROLLING_7_DAYS` dipakai jendela bergulir seperti R02 (diawali tiap keberangkatan); untuk `CALENDAR_WEEK` dipakai ember minggu kalender Senin sampai Minggu di zona kalender. PRD 17.3 hanya menyebut jendela bergulir.
+53. **`stats.unfillablePairings` berbentuk `[ { pairingId, code } ]`** agar scheduler bisa langsung menampilkan kode pairing. PRD 17.5 hanya menyebut namanya.
+54. **Pesan `INFEASIBLE`** berbahasa Indonesia dan menjelaskan langkah berikutnya: penugasan terkunci sudah saling bertentangan, periksa pelanggaran periode, lalu jalankan ulang.
+55. **Worker solver memakai JDBC, bukan JPA, untuk antrean dan hasil** (`SolverRunStore`). Klaim `FOR UPDATE SKIP LOCKED`, heartbeat, penyimpanan hasil `WHERE status = 'RUNNING'`, dan pemulihan adalah pernyataan SQL pendek; tanpa konteks persistensi tidak ada entitas basi yang bisa menimpa pembatalan.
+56. **Audit oleh worker dan job memakai pelaku `system`** (`actor_user_id` kosong, `actor_username = 'system'`): `SOLVER_RUN_COMPLETED`, `SWAP_EXPIRED`.
+57. **Pemeriksaan runtime OR-Tools di Windows.** OR-Tools 9.15 crash secara native bila `msvcp140.dll` di direktori JDK lebih tua dari 14.40 (contoh: JDK 21 dengan runtime 14.36). `OrToolsNative` membaca versi berkas itu sebelum memuat pustaka:
+    - Worker gagal start dengan pesan jelas, bukan crash JVM.
+    - Tes yang memakai OR-Tools dilewati (assumption) di Windows dengan runtime lama. CI di Linux menjalankan semuanya. Diputuskan pemilik proyek pada 2026-12-22.
+58. **`POST /solver-runs/{id}/accept`:**
+    - **Respons** `{ created: [ { suggestionId, assignmentId } ], rejected: [ { suggestionId, code, violations[] } ], removedAssignmentIds: [] }`.
+    - **Kode penolakan:** `SLOT_TAKEN`, `CREW_TAKEN`, `PAIRING_CANCELLED` (pairing dibatalkan sesudah run), `RULE_ERROR`.
+    - **`lockExisting=false`:** penugasan `SOLVER` lama di periode itu yang tidak berasal dari run ini dihapus dalam transaksi yang sama, karena run tersebut menyusun ulang slot-slot itu. `MANUAL` dan `SWAP` tidak disentuh.
+    - **Satu audit `SOLVER_RUN_ACCEPTED`** berisi id penugasan yang dibuat dan yang dihapus, bukan satu audit per penugasan.
+    - Periode wajib `DRAFT` dan run wajib `SUCCEEDED`; selain itu `PERIOD_NOT_EDITABLE` atau `STATE_TRANSITION_INVALID`.
+59. **`violations[]` pada `GET /solver-runs/{id}/suggestions`** dihitung dari snapshot terkini ditambah semua usulan, dengan id usulan sebagai `assignmentId`. Dengan begitu, pelanggaran yang muncul karena perubahan sesudah run terlihat sebelum diterima.
+60. **Pengajuan cuti:**
+    - **Tumpang tindih dengan absensi, atau dengan pengajuan `PENDING` milik kru sendiri,** dijawab `VALIDATION_FAILED`. PRD hanya menyebut absensi; dua pengajuan menunggu untuk hari yang sama hanya membingungkan scheduler.
+    - **`conflicts[]`** diisi aturan R11 engine pada snapshot ditambah absensi bayangan. Hanya ada di respons pembuatan dan detail; daftar tidak menghitungnya agar tetap ringan.
+    - **Filter `crewMemberId` oleh kru** dijawab 400, bukan diabaikan diam-diam.
+61. **Absensi yang berasal dari cuti tidak bisa dihapus** lewat `DELETE /crew-members/{id}/absences/{absenceId}` (409 `STATE_TRANSITION_INVALID`). Absensi itu milik keputusan cuti; jejaknya harus tetap utuh.
+62. **Galat tukar jadwal hanya memuat pelanggaran yang melibatkan penugasan yang ditukar.** Dry-run engine dijalankan pada snapshot lengkap kedua kru; pelanggaran lama yang tidak berhubungan dengan pertukaran tidak menghalangi dan tidak dilaporkan.
+63. **Pihak tukar jadwal yang memakai aksi pihak lain** (contoh: pemohon memanggil `accept`) mendapat 403 `FORBIDDEN`. Kru yang bukan pihak tetap mendapat 404, sesuai PRD 14.
+64. **Tukar jadwal yang lewat `expiresAt` ditolak saat aksi** (409 `STATE_TRANSITION_INVALID`) walau job `swap-expiry` belum berjalan. Tanpa ini, ada jendela hingga 10 menit di mana permintaan kedaluwarsa masih bisa disetujui.
+65. **Penugasan yang sudah berpindah tangan saat `approve`** (contoh: scheduler mengganti kru pada penugasan itu) dijawab 422 `SWAP_ILLEGAL` dengan `violations` kosong, dan status tetap. Persetujuan tidak boleh memindahkan penugasan dari kru yang tidak meminta.
+66. **Notifikasi tukar jadwal yang disetujui hanya `SWAP_DECIDED`** ke kedua kru, tanpa `ASSIGNMENT_CHANGED` tambahan, agar kru tidak menerima dua notifikasi untuk satu kejadian. `ROSTER_PUBLISHED` dan `ASSIGNMENT_CHANGED` tetap seperti M4.
+67. **Kontrak beku:**
+    - **Ekstensi `x-roles`** pada tiap operasi OpenAPI, dibaca dari `@PreAuthorize`. Frontend bisa menyembunyikan aksi yang tidak boleh dipakai peran itu tanpa menyalin matriks PRD 14.
+    - **`contract.yml`** memakai `oasdiff/oasdiff-action/breaking` (GitHub Action, bukan dependensi build) dengan `fail-on: ERR`, tanpa mengunggah spesifikasi ke luar CI.
+    - **Koleksi Postman dan berkas `.http`** dibuat dari `openapi.json`; kata sandi demo tidak ditulis di repo.
+    - **Job `credential-reminders`** (PRD 18.3) ditunda ke M6 bersama fitur kredensial; tiga job lain sudah berjalan di M5 dengan advisory lock.
+
 ## Keputusan pendukung (bukan penyimpangan)
 
 - **Aturan ArchUnit hidup di test jar `roster-rules`** (`com.aerodemo.roster.architecture.ArchitectureRules`) dan dipakai ulang oleh `roster-api` dan `roster-solver`. Mekanisme test jar ini nanti juga dipakai untuk builder PRD 20 (`CrewBuilder`, `SnapshotBuilder`, dan seterusnya).
