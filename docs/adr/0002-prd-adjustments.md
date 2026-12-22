@@ -232,6 +232,66 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Koleksi Postman dan berkas `.http`** dibuat dari `openapi.json`; kata sandi demo tidak ditulis di repo.
     - **Job `credential-reminders`** (PRD 18.3) ditunda ke M6 bersama fitur kredensial; tiga job lain sudah berjalan di M5 dengan advisory lock.
 68. **Migrasi `V13__suggestion_pairing_cascade.sql`:** FK `solver_suggestions.pairing_id` menjadi `ON DELETE CASCADE`. Dengan `RESTRICT` dari V6, pairing yang pernah diberi usulan oleh solver tidak bisa dihapus lagi. Padahal PRD 13.5 hanya melarang penghapusan bila masih ada penugasan, sehingga API menjawab 500. Ditemukan saat pemeriksaan compose M5. Usulan untuk pairing yang sudah tidak ada memang tidak bisa diterima, sedangkan run dan auditnya tetap ada.
+69. **Kru cadangan di seed (M6, keputusan pemilik proyek):** 19 kru tambahan, AD-1031 sampai AD-1049. Rinciannya 4 purser, 2 captain, 3 first officer, dan 10 pramugari/pramugara, sehingga total kru menjadi 49, bukan "sekitar 30" seperti PRD 3. Tanpa mereka, solver menyisakan sekitar 15 kursi kosong di luar T7, sehingga alur demo "solver, lalu terbit" tidak bisa selesai.
+    - **Tanpa penugasan awal dan tanpa cuti acak.** Keadaan awal PRD 19 (skenario T1 sampai T8, penugasan awal, dan absensi) tidak berubah.
+    - **Data acak dari `Random(20270131)` tersendiri**, sehingga urutan `Random(20270101)` untuk kru inti tidak bergeser.
+    - **Cara menentukan jumlah:** probe solver 8 thread selama 120 detik. Batas minimal yang hanya menyisakan T7 adalah 4 purser, 1 captain, 2 first officer, dan 8 pramugari/pramugara. Satu kru kokpit tambahan per posisi dan dua kru kabin lagi menjadi margin untuk run yang lebih pendek.
+    - **Bukti:** `SeedSolverIT` menjalankan run dengan bawaan API (60 detik, 4 thread). Semua kursi terisi kecuali enam kursi T7.
+70. **`SolverWorkerIT` tetap 20 detik dengan satu thread** dan hanya memeriksa T7 sebagai satu-satunya pairing yang tidak bisa diisi. Pada setelan sekecil itu, CP-SAT belum mendekati optimum (sekitar 75 kursi kosong), jadi janji "terisi penuh" diuji di `SeedSolverIT` dengan setelan yang realistis.
+71. **Pengingat kredensial (PRD 18.2):**
+    - **Hanya kredensial terbaru per jenis.** Kredensial lama yang sudah diganti kredensial dengan `validUntil` lebih akhir tidak diingatkan lagi.
+    - **Ambang terdekat saja.** Bila beberapa ambang terlewati sekaligus (job sempat mati, atau kredensial dimasukkan terlambat), hanya ambang terkecil yang masih berlaku yang dikirim, bukan tumpukan 30, 14, dan 7 hari sekaligus.
+    - **Ambang 0 berarti kedaluwarsa:** dikirim saat `validUntil` sudah lewat, dengan kalimat "sudah tidak berlaku".
+    - **Kru nonaktif tidak diingatkan.**
+    - **Ambang dibaca dari `roster.jobs.credential-reminder-thresholds`** (bawaan `[30, 14, 7, 0]`); jadwal job dari `roster.jobs.credential-reminders-cron` (bawaan 02:00 WIB).
+72. **Definisi kolom `GET /reports/workload`** (PRD 13.12 hanya menyebut nama kolom). Dihitung atas penugasan di pairing periode itu, berapa pun status periodenya:
+    - **`flightMinutes`:** jumlah blok leg.
+    - **`dutyDays`:** tanggal kalender WIB yang tersentuh `[report, release)` suatu duty.
+    - **`fdpMinutes`:** jumlah FDP tiap duty, dengan kalkulator duty dari rule engine.
+    - **`layoverNights`:** pergantian tanggal antara release satu duty dan report duty berikutnya di dalam pairing yang sama, yaitu malam di luar base.
+    - **`daysOff`:** hari periode tanpa duty dan tanpa absensi.
+    
+    Statistik per posisi:
+    - `stdDev` adalah simpangan baku populasi, dibulatkan dua desimal.
+    - Semua kru aktif ikut dihitung, termasuk yang tanpa penugasan (nilainya 0), karena kru tanpa jam terbang adalah bagian dari ketimpangan beban.
+73. **iCal `GET /me/schedule.ics` (PRD 18.1):**
+    - **Isi:** penugasan pada periode `PUBLISHED` dan juga `ARCHIVED` (PRD hanya menyebut `PUBLISHED`), sama seperti `/me/schedule`, karena roster yang diarsipkan tetap jadwal yang sudah diterbitkan. Absensi ikut sebagai acara sehari penuh, dengan `DTEND` eksklusif (hari terakhir ditambah satu).
+    - **Rentang:** bila `from` dan `to` kosong, bawaannya bulan kalender berjalan (PRD hanya memberi batas 366 hari).
+    - **Ringkasan:** kode posisi `CPT`, `FO`, `PUR`, `FA`, mengikuti contoh `FO` di PRD.
+    - **UID:**
+      - duty: `<assignmentId>-d<dutyNo>@aerodemo.example`;
+      - absensi: `<absenceId>@aerodemo.example`.
+      
+      Keduanya stabil antar-ekspor.
+    - **`DTSTAMP`:** dari `Clock` yang disuntik.
+    - **ical4j 4.x:** `new VEvent()` menambah `DTSTAMP` dari jam sistem, jadi dipakai `new VEvent(false)`.
+74. **Metrik (PRD 21.1):**
+    - **`roster.validation.duration`:**
+      - `scope=crew`: validasi penugasan, termasuk dry-run;
+      - `scope=period`: validasi seluruh periode;
+      - `scope=swap`: pemeriksaan tukar jadwal, lewat `RuleValidationPort.validateSwap`, metode baru dengan perilaku yang sama.
+    - **`roster.assignments.created`:** dicatat sesudah commit, sehingga permintaan yang di-rollback tidak terhitung.
+    - **`roster.api.conflicts`:**
+      - `version` untuk `VERSION_CONFLICT`;
+      - `overlap` untuk pelanggaran exclusion constraint PostgreSQL (`23P01`);
+      - `duplicate` untuk `DUPLICATE_RESOURCE` lainnya.
+    - **`roster.jobs.executed`:** tag `outcome` bernilai `done`, `skipped` (advisory lock dipegang instans lain), atau `failed`.
+    - **`roster.solver.runs`** dan **`roster.solver.run.duration`** ditandai status akhir. Run yang dibatalkan di tengah jalan tercatat `CANCELLED`.
+    - **Akses:** `/actuator/prometheus` di API hanya untuk `ADMIN`. Di worker, endpoint ini ada di port 8081, yang tidak dibuka keluar jaringan compose.
+    - **Dependensi:** `micrometer-registry-prometheus` versinya dari BOM Boot. Micrometer sudah ada di PRD 4.
+75. **`POST /admin/demo-data/reset` (PRD 13.12):**
+    - **Aktif hanya bila `roster.demo.reset-enabled=true`**, yaitu di profil `demo` dan `test`. Selain itu endpoint menjawab 404, seolah tidak ada, sesuai "hanya aktif pada profil demo". Tag OpenAPI-nya `ops`.
+    - **Proses:** semua tabel aplikasi di-`TRUNCATE`, lalu seed dimuat ulang dalam satu transaksi.
+    - **Sesi:** semua sesi berakhir, karena akun dibuat ulang dengan id baru.
+    - **Penjadwalan:** dipanggil tiap malam pukul 02:30 WIB oleh `demo-reset.yml`.
+76. **`DemoScenarioIT`** menjalankan skenario PRD 3 lewat HTTP pada periode baru 2027-02. Langkah worker dimainkan lewat `SolverRunStore`, karena modul API tidak memuat OR-Tools. Solver sungguhan dibuktikan oleh `SeedSolverIT` dan oleh jalan manual di compose.
+77. **Contoh nomor kru baru di OpenAPI, `.http`, Postman, dan tes diganti dari `AD-1031` ke `AD-1100`.** `AD-1031` sekarang dipakai kru cadangan, sehingga contoh pembuatan kru akan bentrok `DUPLICATE_RESOURCE`.
+78. **Rantai rilis (PRD 22.3):**
+    - **Trivy:** `aquasecurity/trivy-action` dipatok ke SHA commit v0.36.0, bukan tag, karena tag action ini pernah dipindah dalam insiden rantai pasok. Gagal hanya pada `CRITICAL` yang sudah punya perbaikan.
+    - **`images.yml`:** memindai image yang sama dengan yang didorong ke GHCR. Image diberi tag `main`, `sha-<pendek>`, dan untuk tag `v*` juga `X.Y.Z`, `X.Y`, dan `latest`.
+    - **`release.yml`:** memakai `gh` bawaan runner.
+    - **`demo-reset.yml`:** dilewati tanpa gagal selama secrets `DEMO_BASE_URL` dan `DEMO_ADMIN_PASSWORD` belum diisi.
+79. **Kata sandi demo publik ditulis di README** (keputusan pemilik proyek). Nilainya khusus demo publik, berbeda dari `.env` lokal, dan tidak memberi akses ke apa pun selain data fiktif yang direset tiap malam.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

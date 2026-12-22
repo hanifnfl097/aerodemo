@@ -454,7 +454,7 @@ public class SwapService {
     Map<String, Violation> unique = new LinkedHashMap<>();
     for (RosterPeriod period : periods) {
       for (Violation v :
-          rules.validate(period.getId(), proposed, List.of(), List.of(requesterId, targetId))) {
+          rules.validateSwap(period.getId(), proposed, List.of(requesterId, targetId))) {
         unique.putIfAbsent(
             v.code() + "|" + v.crewId() + "|" + v.assignmentIds() + "|" + v.windowStart(), v);
       }

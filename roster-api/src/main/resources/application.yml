@@ -53,6 +53,8 @@ roster:
   demo:
     enabled: false
     seed-on-startup: false
+    # POST /admin/demo-data/reset (PRD 13.12): demo profile only; tests exercise it.
+    reset-enabled: false
     password: ${ROSTER_DEMO_PASSWORD:}
   # PRD 7.4 leg gaps; min-layover-gap replaces the 10 hours written in the PRD text (ADR 0002).
   # 10h30 = cockpit rest 9h + report 60 min + release 30 min (item 39); checked at startup.
@@ -72,7 +74,9 @@ roster:
     swap-expiry-cron: "0 */10 * * * *"
     idempotency-cleanup-cron: "0 0 3 * * *"
     refresh-token-cleanup-cron: "0 10 3 * * *"
+    credential-reminders-cron: "0 0 2 * * *"
     refresh-token-retention: P30D
+    credential-reminder-thresholds: [30, 14, 7, 0]
   http:
     max-request-body: 1MB
 
@@ -90,7 +94,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info
+        include: health, info, prometheus
   endpoint:
     health:
       show-details: never

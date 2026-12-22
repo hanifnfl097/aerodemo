@@ -24,9 +24,38 @@ public final class DemoDataConstants {
   public static final int AIRPORTS = 9;
   public static final int AIRCRAFT_TYPES = 1;
   public static final int COMPLEMENT_ROWS = 4;
-  public static final int CREW_MEMBERS = 30;
-  public static final int COCKPIT_CREW = 12;
-  public static final int CABIN_CREW = 18;
+
+  /** PRD 19 crew AD-1001 to AD-1030; random leave and initial assignments only use these. */
+  public static final int CORE_CREW = 30;
+
+  /**
+   * Reserve crew from AD-1031 (M6, ADR 0002): no initial assignments and no random leave, so the
+   * seed's starting state stays as PRD 19 describes, yet the solver has enough crew to fill every
+   * pairing except T7. Drawn from their own random stream, so the core data does not move.
+   *
+   * <p>Sized with an 8-thread, 120 s solve: 4 pursers, 1 captain, 2 first officers and 8 flight
+   * attendants were the least that left only T7 open; one more of each cockpit position and two
+   * more flight attendants give the margin a shorter run needs.
+   */
+  public static final List<Position> RESERVE_POSITIONS =
+      java.util.stream.Stream.of(
+              java.util.Collections.nCopies(4, Position.PURSER),
+              java.util.Collections.nCopies(2, Position.CAPTAIN),
+              java.util.Collections.nCopies(3, Position.FIRST_OFFICER),
+              java.util.Collections.nCopies(10, Position.FLIGHT_ATTENDANT))
+          .flatMap(List::stream)
+          .toList();
+
+  public static final long RESERVE_RANDOM_SEED = 20270131L;
+
+  public static final int CREW_MEMBERS = CORE_CREW + RESERVE_POSITIONS.size();
+  public static final int COCKPIT_CREW =
+      12
+          + (int)
+              RESERVE_POSITIONS.stream()
+                  .filter(p -> p == Position.CAPTAIN || p == Position.FIRST_OFFICER)
+                  .count();
+  public static final int CABIN_CREW = CREW_MEMBERS - COCKPIT_CREW;
   public static final int QUALIFICATIONS = CREW_MEMBERS;
 
   /** Cockpit: LICENSE, MEDICAL, RECURRENT_TRAINING. Cabin: MEDICAL, SEP_TRAINING. */

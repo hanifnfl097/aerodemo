@@ -1,4 +1,4 @@
-# Public demo: same hardening as prod, JSON logs, seed and Swagger on. Reset endpoint arrives in M6.
+# Public demo: same hardening as prod, JSON logs, seed and Swagger on.
 spring:
   datasource:
     url: ${ROSTER_DB_URL}
@@ -11,6 +11,8 @@ roster:
   demo:
     enabled: true
     seed-on-startup: true
+    # POST /admin/demo-data/reset (PRD 13.12): demo profile only; tests exercise it.
+    reset-enabled: true
     password: ${ROSTER_DEMO_PASSWORD}
 
 logging:

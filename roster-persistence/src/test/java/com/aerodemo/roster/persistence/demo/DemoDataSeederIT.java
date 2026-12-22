@@ -436,6 +436,33 @@ class DemoDataSeederIT {
     return instant.atZone(DemoDataConstants.SEED_ZONE);
   }
 
+  /** ADR 0002: reserve crew AD-1031 onwards, at the base, without initial duties or leave. */
+  @Test
+  void reserveCrewFollowTheCoreCrewWithoutDutiesOrLeave() {
+    seeder.seed();
+
+    List<String> positions =
+        jdbc.queryForList(
+            "select position from crew_members where employee_no > 'AD-1030' order by employee_no",
+            String.class);
+    assertThat(positions)
+        .containsExactlyElementsOf(
+            DemoDataConstants.RESERVE_POSITIONS.stream().map(Enum::name).toList());
+    assertThat(
+            jdbc.queryForObject(
+                """
+                select count(*) from crew_members m
+                 where m.employee_no > 'AD-1030'
+                   and (exists (select 1 from assignments a where a.crew_member_id = m.id)
+                        or exists (select 1 from crew_absences b where b.crew_member_id = m.id)
+                        or not exists (select 1 from crew_qualifications q
+                                        where q.crew_member_id = m.id)
+                        or not exists (select 1 from users u where u.crew_member_id = m.id))
+                """,
+                Integer.class))
+        .isZero();
+  }
+
   @Test
   void crewFollowsTheDocumentedPositionsAndBase() {
     seeder.seed();
@@ -450,6 +477,7 @@ class DemoDataSeederIT {
               count(*) filter (where position = 'FLIGHT_ATTENDANT') as attendants,
               count(distinct base_airport_id) as bases
             from crew_members
+            where employee_no <= 'AD-1030'
             """);
     assertThat(positions)
         .containsEntry("captains", 6L)

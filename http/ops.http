@@ -1,0 +1,7 @@
+# ops: Operasional demo (ADMIN)
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Reset data demo (peran: ADMIN)
+POST {{baseUrl}}/api/v1/admin/demo-data/reset
+Authorization: Bearer {{accessToken}}

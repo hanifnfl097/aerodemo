@@ -13,7 +13,7 @@ import java.util.UUID;
 /** Bodies of the {@code users} endpoints (PRD 13.1). The password hash is never part of them. */
 public final class UserDtos {
 
-  /** Lower-case letters, digits, dot, underscore and hyphen, e.g. {@code ad-1031}. */
+  /** Lower-case letters, digits, dot, underscore and hyphen, e.g. {@code ad-1100}. */
   static final String USERNAME_PATTERN = "^[A-Za-z0-9._-]{3,60}$";
 
   private UserDtos() {}

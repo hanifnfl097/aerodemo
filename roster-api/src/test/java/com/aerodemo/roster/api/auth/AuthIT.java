@@ -228,7 +228,7 @@ class AuthIT extends AbstractApiIT {
                 .value(org.hamcrest.Matchers.containsInAnyOrder("password", "username")));
   }
 
-  /** PRD 19 and M1: every demo account (3 staff + 30 crew) can log in. */
+  /** PRD 19 and M1: every demo account (3 staff + core and reserve crew) can log in. */
   @Test
   void everyDemoAccountCanLogIn() throws Exception {
     List<String> usernames = jdbc.queryForList("select username from users", String.class);

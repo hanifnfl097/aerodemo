@@ -9,6 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     profiles
  * @param seedOnStartup seeds at startup when the database holds no crew
  * @param password password of every demo account, from {@code ROSTER_DEMO_PASSWORD}
+ * @param resetEnabled opens {@code POST /admin/demo-data/reset} (PRD 13.12); the demo profile only,
+ *     plus tests
  */
 @ConfigurationProperties(prefix = "roster.demo")
-public record DemoDataProperties(boolean enabled, boolean seedOnStartup, String password) {}
+public record DemoDataProperties(
+    boolean enabled, boolean seedOnStartup, String password, boolean resetEnabled) {}

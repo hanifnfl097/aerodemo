@@ -7,6 +7,7 @@ import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.paging.PageResponse.PageInfo;
 import com.aerodemo.roster.api.notification.NotificationDtos.NotificationResponse;
+import com.aerodemo.roster.persistence.crew.CrewCredential;
 import com.aerodemo.roster.persistence.notification.NotificationStore;
 import com.aerodemo.roster.persistence.notification.NotificationStore.NewNotification;
 import com.aerodemo.roster.persistence.notification.NotificationType;
@@ -169,6 +170,61 @@ public class NotificationService {
                           json(payload),
                           null)));
             });
+  }
+
+  /**
+   * CREDENTIAL_EXPIRING for one credential and threshold (PRD 18.2): to the crew member's account
+   * and to every admin, deduplicated per credential, end date, threshold and user. The crew member
+   * reads about "your" credential; admins see the employee number, never the name.
+   *
+   * @param threshold 30, 14, 7 or 0 (already ended)
+   * @return notifications written, 0 when all of them already existed
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int credentialExpiring(
+      CrewCredential credential, String employeeNo, int threshold, List<UserAccount> admins) {
+    Map<String, Object> attributes = new LinkedHashMap<>();
+    attributes.put(
+        "type", messages.text("credentialType." + credential.getType().name(), Map.of()));
+    attributes.put("employeeNo", employeeNo);
+    attributes.put("validUntil", credential.getValidUntil());
+    String variant = threshold == 0 ? "EXPIRED" : "EXPIRING";
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("credentialId", credential.getId());
+    payload.put("crewMemberId", credential.getCrewMemberId());
+    payload.put("validUntil", credential.getValidUntil());
+    payload.put("threshold", threshold);
+    String json = json(payload);
+    String keyPrefix =
+        "CRED:" + credential.getId() + ":" + credential.getValidUntil() + ":" + threshold + ":";
+
+    List<NewNotification> notifications = new ArrayList<>();
+    users
+        .findByCrewMemberId(credential.getCrewMemberId())
+        .ifPresent(
+            user ->
+                notifications.add(
+                    new NewNotification(
+                        user.getId(),
+                        NotificationType.CREDENTIAL_EXPIRING,
+                        messages.text("notification.CREDENTIAL_EXPIRING.CREW.title", attributes),
+                        messages.text(
+                            "notification.CREDENTIAL_EXPIRING.CREW." + variant + ".body",
+                            attributes),
+                        json,
+                        keyPrefix + user.getId())));
+    for (UserAccount admin : admins) {
+      notifications.add(
+          new NewNotification(
+              admin.getId(),
+              NotificationType.CREDENTIAL_EXPIRING,
+              messages.text("notification.CREDENTIAL_EXPIRING.ADMIN.title", attributes),
+              messages.text(
+                  "notification.CREDENTIAL_EXPIRING.ADMIN." + variant + ".body", attributes),
+              json,
+              keyPrefix + admin.getId()));
+    }
+    return store.insertAll(notifications);
   }
 
   /** SWAP_REQUESTED to the target crew member when a swap is created (PRD 18.2). */

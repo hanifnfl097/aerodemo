@@ -17,3 +17,7 @@ Authorization: Bearer {{accessToken}}
 ### Jadwal kru yang sedang login (peran: CREW)
 GET {{baseUrl}}/api/v1/me/schedule
 Authorization: Bearer {{accessToken}}
+
+### Ekspor jadwal kru sebagai berkas iCal (peran: CREW)
+GET {{baseUrl}}/api/v1/me/schedule.ics
+Authorization: Bearer {{accessToken}}

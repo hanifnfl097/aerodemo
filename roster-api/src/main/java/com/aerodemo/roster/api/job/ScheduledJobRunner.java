@@ -1,5 +1,6 @@
 package com.aerodemo.roster.api.job;
 
+import com.aerodemo.roster.api.common.metrics.RosterMetrics;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -21,10 +22,12 @@ public class ScheduledJobRunner {
 
   private final TransactionTemplate transactions;
   private final JdbcTemplate jdbc;
+  private final RosterMetrics metrics;
 
-  ScheduledJobRunner(TransactionTemplate transactions, JdbcTemplate jdbc) {
+  ScheduledJobRunner(TransactionTemplate transactions, JdbcTemplate jdbc, RosterMetrics metrics) {
     this.transactions = transactions;
     this.jdbc = jdbc;
+    this.metrics = metrics;
   }
 
   /**
@@ -33,6 +36,18 @@ public class ScheduledJobRunner {
    * @return the job's result, or empty when another instance holds the lock
    */
   public <T> Optional<T> run(String name, Supplier<T> job) {
+    Optional<T> result;
+    try {
+      result = locked(name, job);
+    } catch (RuntimeException e) {
+      metrics.jobExecuted(name, "failed");
+      throw e;
+    }
+    metrics.jobExecuted(name, result.isPresent() ? "done" : "skipped");
+    return result;
+  }
+
+  private <T> Optional<T> locked(String name, Supplier<T> job) {
     return transactions.execute(
         status -> {
           Boolean locked =

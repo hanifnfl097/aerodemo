@@ -34,6 +34,8 @@
     <springdoc.version>3.3.0</springdoc.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <ortools.version>9.15.6755</ortools.version>
+    <!-- iCal export (PRD 4, 18.1); used from M6 -->
+    <ical4j.version>4.5.1</ical4j.version>
 
     <!-- Plugins -->
     <!-- Same versions Spring Boot 4.2.1 manages -->
@@ -114,6 +116,18 @@
         <groupId>org.mapstruct</groupId>
         <artifactId>mapstruct</artifactId>
         <version>${mapstruct.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mnode.ical4j</groupId>
+        <artifactId>ical4j</artifactId>
+        <version>${ical4j.version}</version>
+        <exclusions>
+          <!-- Only ical4j's optional builder DSL uses Groovy; the export never touches it. -->
+          <exclusion>
+            <groupId>org.codehaus.groovy</groupId>
+            <artifactId>groovy</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.jetbrains</groupId>

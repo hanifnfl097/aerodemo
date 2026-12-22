@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aerodemo.roster.api.support.AbstractApiIT;
+import com.aerodemo.roster.persistence.demo.DemoDataConstants;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -57,8 +58,8 @@ class UserIT extends AbstractApiIT {
         .perform(as(ADMIN, get("/api/v1/users?page=1&size=10&sort=username,desc")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page.number").value(1))
-        .andExpect(jsonPath("$.page.totalElements").value(33))
-        .andExpect(jsonPath("$.page.totalPages").value(4));
+        .andExpect(jsonPath("$.page.totalElements").value(DemoDataConstants.USERS))
+        .andExpect(jsonPath("$.page.totalPages").value((DemoDataConstants.USERS + 9) / 10));
   }
 
   @Test

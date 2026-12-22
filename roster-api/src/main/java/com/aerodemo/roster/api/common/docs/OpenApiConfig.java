@@ -87,6 +87,8 @@ public class OpenApiConfig {
                 new Tag().name("swaps").description("Tukar jadwal antarkru"),
                 new Tag().name("solver").description("Solver roster otomatis (CP-SAT)"),
                 new Tag().name("notifications").description("Notifikasi milik pengguna"),
+                new Tag().name("reports").description("Laporan beban kerja"),
+                new Tag().name("ops").description("Operasional demo (ADMIN)"),
                 new Tag().name("audit").description("Jejak audit (hanya baca)")));
   }
 

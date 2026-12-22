@@ -77,6 +77,9 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS)
                     .permitAll()
+                    // PRD 13.12: metrics for ADMIN only.
+                    .requestMatchers("/actuator/prometheus")
+                    .hasRole("ADMIN")
                     .anyRequest()
                     .authenticated())
         .oauth2ResourceServer(

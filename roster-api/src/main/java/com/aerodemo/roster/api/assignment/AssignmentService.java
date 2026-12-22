@@ -13,6 +13,7 @@ import com.aerodemo.roster.api.common.error.Constraints;
 import com.aerodemo.roster.api.common.error.ErrorCode;
 import com.aerodemo.roster.api.common.error.ViolationResponse;
 import com.aerodemo.roster.api.common.error.ViolationViews;
+import com.aerodemo.roster.api.common.metrics.RosterMetrics;
 import com.aerodemo.roster.api.common.paging.PageQuery;
 import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.api.common.web.ETags;
@@ -79,6 +80,7 @@ public class AssignmentService {
   private final ViolationViews violationViews;
   private final NotificationService notifications;
   private final SwapRequestRepository swaps;
+  private final RosterMetrics metrics;
 
   public AssignmentService(
       AssignmentRepository assignments,
@@ -92,7 +94,8 @@ public class AssignmentService {
       AuditService audit,
       ViolationViews violationViews,
       NotificationService notifications,
-      SwapRequestRepository swaps) {
+      SwapRequestRepository swaps,
+      RosterMetrics metrics) {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.aircraftTypes = aircraftTypes;
@@ -105,6 +108,7 @@ public class AssignmentService {
     this.violationViews = violationViews;
     this.notifications = notifications;
     this.swaps = swaps;
+    this.metrics = metrics;
   }
 
   /** {@code from}/{@code to} select assignments whose span overlaps {@code [from, to)}. */
@@ -204,6 +208,7 @@ public class AssignmentService {
             pairing.getSpanEnd(),
             caller.id());
     Assignment saved = save(assignment, pairing);
+    metrics.assignmentsCreated(AssignmentSource.MANUAL.name(), 1);
     audit.record(
         AuditAction.ASSIGNMENT_CREATED,
         saved.getId(),
