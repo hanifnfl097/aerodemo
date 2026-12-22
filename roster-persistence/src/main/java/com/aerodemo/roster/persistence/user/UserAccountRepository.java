@@ -23,6 +23,9 @@ public interface UserAccountRepository
   /** Accounts of the given crew members; crew without an account are simply absent. */
   List<UserAccount> findByCrewMemberIdIn(Collection<UUID> crewMemberIds);
 
+  /** Enabled accounts of one role, e.g. every scheduler to notify (PRD 18.2). */
+  List<UserAccount> findByRoleAndEnabledTrueOrderByUsername(UserRole role);
+
   /**
    * Counts one failed login. When the count reaches {@code maxAttempts} the account is locked until
    * {@code lockUntil} and the counter restarts, so a new series of failures is needed after the

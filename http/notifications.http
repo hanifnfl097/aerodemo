@@ -1,0 +1,15 @@
+# notifications: Notifikasi milik pengguna
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Notifikasi milik pengguna yang login (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/notifications
+Authorization: Bearer {{accessToken}}
+
+### Menandai semua notifikasi dibaca (peran: ADMIN, SCHEDULER, CREW)
+POST {{baseUrl}}/api/v1/notifications/read-all
+Authorization: Bearer {{accessToken}}
+
+### Menandai satu notifikasi dibaca (peran: ADMIN, SCHEDULER, CREW)
+POST {{baseUrl}}/api/v1/notifications/{{id}}/read
+Authorization: Bearer {{accessToken}}

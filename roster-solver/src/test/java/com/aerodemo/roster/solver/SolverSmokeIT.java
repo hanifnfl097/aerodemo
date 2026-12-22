@@ -4,35 +4,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aerodemo.roster.solver.testsupport.SolverIntegrationTest;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
-/** M0: the solver worker starts against a real PostgreSQL and reports healthy. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import(SolverSmokeIT.Postgres.class)
+/**
+ * The worker starts against a real PostgreSQL, loads OR-Tools and reports healthy; readiness
+ * includes the native libraries (PRD 17.1, 21.1).
+ */
+@SolverIntegrationTest
 class SolverSmokeIT {
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Postgres {
-    @Bean
-    @ServiceConnection
-    PostgreSQLContainer postgres() {
-      return new PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine"));
-    }
-  }
 
   @Autowired MockMvc mockMvc;
 

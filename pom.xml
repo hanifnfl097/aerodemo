@@ -33,7 +33,6 @@
     <jetcheck.version>0.3.0</jetcheck.version>
     <springdoc.version>3.3.0</springdoc.version>
     <mapstruct.version>1.6.3</mapstruct.version>
-    <!-- Recorded now, used from later milestones -->
     <ortools.version>9.15.6755</ortools.version>
 
     <!-- Plugins -->
@@ -121,6 +120,12 @@
         <artifactId>jetCheck</artifactId>
         <version>${jetcheck.version}</version>
         <scope>test</scope>
+      </dependency>
+      <!-- CP-SAT solver (PRD 4), used only by roster-solver -->
+      <dependency>
+        <groupId>com.google.ortools</groupId>
+        <artifactId>ortools-java</artifactId>
+        <version>${ortools.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

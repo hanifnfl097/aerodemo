@@ -56,7 +56,10 @@ class CrewRecordsController {
   @PostMapping("/qualifications")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Menambah type rating")
+  @Operation(
+      summary = "Menambah type rating",
+      description =
+          "Hanya ADMIN. validUntil boleh kosong (tanpa batas); bila diisi harus setelah validFrom.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
@@ -105,7 +108,9 @@ class CrewRecordsController {
   @PostMapping("/credentials")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Menambah kredensial")
+  @Operation(
+      summary = "Menambah kredensial",
+      description = "Hanya ADMIN. validUntil wajib dan harus setelah validFrom.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
@@ -181,13 +186,18 @@ class CrewRecordsController {
   @DeleteMapping("/absences/{absenceId}")
   @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @Operation(summary = "Menghapus absensi manual", description = "Wajib If-Match.")
+  @Operation(
+      summary = "Menghapus absensi manual",
+      description =
+          "Wajib If-Match. Absensi dari cuti yang disetujui tidak bisa dihapus di sini: 409"
+              + " STATE_TRANSITION_INVALID.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
     ErrorCode.VALIDATION_FAILED,
     ErrorCode.MALFORMED_REQUEST,
     ErrorCode.VERSION_CONFLICT,
+    ErrorCode.STATE_TRANSITION_INVALID,
     ErrorCode.PRECONDITION_REQUIRED
   })
   void deleteAbsence(

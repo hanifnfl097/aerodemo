@@ -2,3 +2,10 @@
 logging:
   level:
     org.testcontainers: INFO
+
+# Tests drive the worker directly and use short intervals.
+roster:
+  solver:
+    scheduling-enabled: false
+    heartbeat-interval: PT1S
+    workers: 1

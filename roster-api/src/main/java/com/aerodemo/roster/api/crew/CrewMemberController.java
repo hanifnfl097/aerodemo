@@ -65,7 +65,10 @@ class CrewMemberController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Membuat kru")
+  @Operation(
+      summary = "Membuat kru",
+      description =
+          "Hanya ADMIN. employeeNo unik; posisi harus sesuai kelompok peran (PRD 7.3). 201 dengan ETag.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.VALIDATION_FAILED,

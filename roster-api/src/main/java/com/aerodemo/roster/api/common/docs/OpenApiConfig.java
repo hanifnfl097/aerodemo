@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -42,6 +44,11 @@ public class OpenApiConfig {
       EnumSet.of(ErrorCode.RATE_LIMITED, ErrorCode.INTERNAL_ERROR);
 
   private static final String PUBLIC = "permitAll()";
+
+  /** Operation extension listing the roles that may call it, for the phase 2 frontend. */
+  public static final String ROLES_EXTENSION = "x-roles";
+
+  private static final Pattern ROLE = Pattern.compile("'(ADMIN|SCHEDULER|CREW)'");
 
   @Bean
   OpenAPI rosterOpenApi() {
@@ -75,6 +82,11 @@ public class OpenApiConfig {
                 new Tag().name("flights").description("Penerbangan dalam periode"),
                 new Tag().name("pairings").description("Pairing, leg, duty, kandidat kru"),
                 new Tag().name("assignments").description("Penugasan kru ke slot pairing"),
+                new Tag().name("schedule").description("Jadwal dan batas jam kru, iCal"),
+                new Tag().name("leave").description("Pengajuan dan keputusan cuti"),
+                new Tag().name("swaps").description("Tukar jadwal antarkru"),
+                new Tag().name("solver").description("Solver roster otomatis (CP-SAT)"),
+                new Tag().name("notifications").description("Notifikasi milik pengguna"),
                 new Tag().name("audit").description("Jejak audit (hanya baca)")));
   }
 
@@ -93,7 +105,11 @@ public class OpenApiConfig {
     return (operation, handlerMethod) -> {
       Set<ErrorCode> codes = EnumSet.copyOf(COMMON);
       PreAuthorize access = handlerMethod.getMethodAnnotation(PreAuthorize.class);
+      if (access == null) {
+        access = handlerMethod.getBeanType().getAnnotation(PreAuthorize.class);
+      }
       boolean isPublic = access != null && PUBLIC.equals(access.value());
+      operation.addExtension(ROLES_EXTENSION, roles(access));
       if (isPublic) {
         operation.setSecurity(List.of());
       } else {
@@ -114,6 +130,32 @@ public class OpenApiConfig {
               responses.addApiResponse(String.valueOf(status), response(group, messages)));
       return operation;
     };
+  }
+
+  /**
+   * The roles of PRD 14 allowed to call the operation, as the {@code x-roles} extension: {@code
+   * ["PUBLIC"]} for open endpoints, all three roles for any logged-in user.
+   */
+  static List<String> roles(PreAuthorize access) {
+    if (access == null) {
+      throw new IllegalStateException("every endpoint declares @PreAuthorize");
+    }
+    String expression = access.value();
+    if (PUBLIC.equals(expression)) {
+      return List.of("PUBLIC");
+    }
+    if ("isAuthenticated()".equals(expression)) {
+      return List.of("ADMIN", "SCHEDULER", "CREW");
+    }
+    Matcher role = ROLE.matcher(expression);
+    List<String> roles = new ArrayList<>();
+    while (role.find()) {
+      roles.add(role.group(1));
+    }
+    if (roles.isEmpty()) {
+      throw new IllegalStateException("cannot read roles from @PreAuthorize: " + expression);
+    }
+    return List.copyOf(roles);
   }
 
   private static ApiResponse response(List<ErrorCode> codes, ApiMessages messages) {

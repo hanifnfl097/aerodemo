@@ -1,0 +1,11 @@
+# audit: Jejak audit (hanya baca)
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar kejadian audit (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/audit-events
+Authorization: Bearer {{accessToken}}
+
+### Detail kejadian audit beserta before dan after (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/audit-events/{{id}}
+Authorization: Bearer {{accessToken}}

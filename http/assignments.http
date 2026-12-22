@@ -1,0 +1,47 @@
+# assignments: Penugasan kru ke slot pairing
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar penugasan (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/assignments
+Authorization: Bearer {{accessToken}}
+
+### Membuat penugasan (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/assignments
+Authorization: Bearer {{accessToken}}
+Idempotency-Key: {{$random.uuid}}
+Content-Type: application/json
+
+{
+  "crewMemberId": "{{crewMemberId}}",
+  "pairingId": "{{pairingId}}",
+  "position": "CAPTAIN",
+  "slotNo": 1
+}
+
+### Validasi dry-run penugasan (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/assignments/validate
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "crewMemberId": "{{crewMemberId}}",
+  "pairingId": "{{pairingId}}",
+  "position": "CAPTAIN",
+  "slotNo": 1
+}
+
+### Mengganti kru pada penugasan (peran: SCHEDULER)
+PUT {{baseUrl}}/api/v1/assignments/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "crewMemberId": "0b6f3c1e-5d2a-4a8e-9f61-2c7d8e9a1b34"
+}
+
+### Menghapus penugasan (peran: SCHEDULER)
+DELETE {{baseUrl}}/api/v1/assignments/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"

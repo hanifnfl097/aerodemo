@@ -87,7 +87,9 @@ class FlightController {
 
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
-  @Operation(summary = "Detail penerbangan")
+  @Operation(
+      summary = "Detail penerbangan",
+      description = "ADMIN dan SCHEDULER. Waktu dalam UTC; ETag untuk perubahan berikutnya.")
   @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   ResponseEntity<FlightResponse> get(@PathVariable UUID id) {
     return ETags.ok(service.get(id));

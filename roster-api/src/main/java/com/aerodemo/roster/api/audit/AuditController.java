@@ -100,7 +100,9 @@ class AuditController {
 
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER')")
-  @Operation(summary = "Detail kejadian audit beserta before dan after")
+  @Operation(
+      summary = "Detail kejadian audit beserta before dan after",
+      description = "Satu kejadian lengkap dengan before dan after (PRD 13.7).")
   @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   public AuditEventResponse get(@PathVariable UUID id) {
     return store.findById(id).map(row -> toResponse(row, true)).orElseThrow(ApiException::notFound);

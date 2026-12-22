@@ -1,0 +1,37 @@
+# Shared by roster-api and roster-solver (ADR 0002 item 48): one source for the rule limits of
+# PRD 10, the duty offsets and the calendar zone. Every value can be overridden by environment
+# variables through relaxed binding (PRD 21.3).
+roster:
+  calendar-zone: ${ROSTER_CALENDAR_ZONE:Asia/Jakarta}
+  # PRD 10: duty boundaries. Values are not verified against regulation text (PRD 25).
+  duty:
+    report-offset-cockpit: PT60M
+    report-offset-cabin: PT75M
+    release-offset: PT30M
+  # PRD 10: rule limits, read only from here (CLAUDE.md rule 4). Not verified against regulation
+  # text (PRD 25); the README lists them under "Aturan yang diterapkan".
+  rules:
+    flight-time:
+      applies-to: [COCKPIT]
+      max-24h: PT9H
+      max-7d: PT30H
+      week-mode: ROLLING_7_DAYS
+      max-calendar-month: PT110H
+      max-calendar-year: PT1050H
+    fdp:
+      max: PT14H
+    rest:
+      min-cockpit: PT9H
+      min-cabin: PT8H
+      standard-cabin: PT9H
+      compensatory-cabin: PT10H
+    weekly-free:
+      min-free-period: PT24H
+      window-days: 7
+    credentials:
+      warning-days: 30
+      required-cockpit: [LICENSE, MEDICAL, RECURRENT_TRAINING]
+      required-cabin: [MEDICAL, SEP_TRAINING]
+    warn-threshold-percent: 90
+    publish:
+      require-full-complement: true

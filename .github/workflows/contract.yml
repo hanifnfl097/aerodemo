@@ -1,0 +1,29 @@
+name: contract
+
+# Contract freeze (PRD 22.3): after v0.5.0 the API only grows. A pull request that changes
+# docs/api/openapi.json in a breaking way fails here; breaking changes go to /api/v2 instead.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  breaking:
+    name: OpenAPI breaking changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: oasdiff breaking (base branch vs pull request)
+        uses: oasdiff/oasdiff-action/breaking@v0.2.8
+        with:
+          base: "origin/${{ github.base_ref }}:docs/api/openapi.json"
+          revision: "HEAD:docs/api/openapi.json"
+          fail-on: ERR
+          # Keep the spec inside CI: no upload and no PR comment.
+          review: "false"
+          github-token: ""

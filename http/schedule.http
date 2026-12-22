@@ -1,0 +1,19 @@
+# schedule: Jadwal dan batas jam kru, iCal
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Sisa batas jam terbang kru tertentu (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}/limits
+Authorization: Bearer {{accessToken}}
+
+### Jadwal kru tertentu (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}/schedule
+Authorization: Bearer {{accessToken}}
+
+### Sisa batas jam terbang kru yang sedang login (peran: CREW)
+GET {{baseUrl}}/api/v1/me/limits
+Authorization: Bearer {{accessToken}}
+
+### Jadwal kru yang sedang login (peran: CREW)
+GET {{baseUrl}}/api/v1/me/schedule
+Authorization: Bearer {{accessToken}}

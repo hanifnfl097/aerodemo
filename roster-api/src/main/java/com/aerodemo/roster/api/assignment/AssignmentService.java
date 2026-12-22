@@ -30,6 +30,8 @@ import com.aerodemo.roster.persistence.assignment.AssignmentRepository;
 import com.aerodemo.roster.persistence.assignment.AssignmentSource;
 import com.aerodemo.roster.persistence.crew.CrewMemberRepository;
 import com.aerodemo.roster.persistence.reference.AircraftTypeRepository;
+import com.aerodemo.roster.persistence.request.SwapRequestRepository;
+import com.aerodemo.roster.persistence.request.SwapStatus;
 import com.aerodemo.roster.persistence.roster.PairingStatus;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.persistence.roster.RosterPairing;
@@ -76,6 +78,7 @@ public class AssignmentService {
   private final AuditService audit;
   private final ViolationViews violationViews;
   private final NotificationService notifications;
+  private final SwapRequestRepository swaps;
 
   public AssignmentService(
       AssignmentRepository assignments,
@@ -88,7 +91,8 @@ public class AssignmentService {
       IdempotencyService idempotency,
       AuditService audit,
       ViolationViews violationViews,
-      NotificationService notifications) {
+      NotificationService notifications,
+      SwapRequestRepository swaps) {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.aircraftTypes = aircraftTypes;
@@ -100,6 +104,7 @@ public class AssignmentService {
     this.audit = audit;
     this.violationViews = violationViews;
     this.notifications = notifications;
+    this.swaps = swaps;
   }
 
   /** {@code from}/{@code to} select assignments whose span overlaps {@code [from, to)}. */
@@ -274,6 +279,11 @@ public class AssignmentService {
     String reason = requireChangeAllowed(period, changeReason);
     ETags.check(expectedVersion, assignment.getVersion());
     locks.lockCrew(List.of(assignment.getCrewMemberId()));
+    // An open swap request names this assignment: it is decided or cancelled first (ADR 0002).
+    if (swaps.existsForAssignmentInStatus(
+        id, List.of(SwapStatus.PENDING_PEER, SwapStatus.PENDING_SCHEDULER))) {
+      throw ApiException.stateTransitionInvalid();
+    }
     audit.record(
         AuditAction.ASSIGNMENT_DELETED,
         id,

@@ -73,7 +73,9 @@ class AuthController {
 
   @GetMapping("/me")
   @PreAuthorize("isAuthenticated()")
-  @Operation(summary = "Profil pengguna yang sedang login")
+  @Operation(
+      summary = "Profil pengguna yang sedang login",
+      description = "Id, username, peran, dan crewMemberId (bila CREW) dari token yang dipakai.")
   MeResponse me() {
     return authService.me(CurrentUser.get());
   }

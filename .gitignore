@@ -22,3 +22,6 @@ Thumbs.db
 # Secrets and local env
 .env
 *.env.local
+
+# JetBrains HTTP Client private variables (demo password)
+http/http-client.private.env.json

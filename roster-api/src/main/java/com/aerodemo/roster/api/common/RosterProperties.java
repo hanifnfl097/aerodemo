@@ -1,6 +1,5 @@
 package com.aerodemo.roster.api.common;
 
-import com.aerodemo.roster.rules.DutyOffsets;
 import com.aerodemo.roster.rules.PairingLegRules;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -24,21 +23,10 @@ public record RosterProperties(
     @Valid @NotNull Cors cors,
     @Valid @NotNull Security security,
     @Valid @NotNull Docs docs,
-    @Valid @NotNull Duty duty,
     @Valid @NotNull Pairing pairing,
     @Valid @NotNull Idempotency idempotency,
-    @Valid @NotNull Http http) {
-
-  /** Report and release offsets of PRD 10 ({@code roster.duty.*}). */
-  public record Duty(
-      @NotNull Duration reportOffsetCockpit,
-      @NotNull Duration reportOffsetCabin,
-      @NotNull Duration releaseOffset) {
-
-    public DutyOffsets offsets() {
-      return new DutyOffsets(reportOffsetCockpit, reportOffsetCabin, releaseOffset);
-    }
-  }
+    @Valid @NotNull Http http,
+    @Valid @NotNull Swap swap) {
 
   /**
    * PRD 7.4 leg gaps: inside one duty and between duties ({@code min-layover-gap}, ADR 0002 item
@@ -50,6 +38,12 @@ public record RosterProperties(
       return new PairingLegRules.Limits(minTurnaround, minLayoverGap);
     }
   }
+
+  /**
+   * PRD 13.9 and 7.6: a swap needs {@code minNotice} before the first departure, and an open
+   * request expires at the earlier of that moment and {@code maxPending} after it was made.
+   */
+  public record Swap(@NotNull Duration minNotice, @NotNull Duration maxPending) {}
 
   /** Lifetime of a stored Idempotency-Key response (PRD 7.7: 24 hours). */
   public record Idempotency(@NotNull Duration ttl) {}

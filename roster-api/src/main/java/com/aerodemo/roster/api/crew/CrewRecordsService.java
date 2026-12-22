@@ -217,6 +217,10 @@ public class CrewRecordsService {
             .findByIdAndCrewMemberId(absenceId, crew.getId())
             .orElseThrow(ApiException::notFound);
     ETags.check(expectedVersion, absence.getVersion());
+    // An absence from an approved leave follows its request; it is not removed by hand (ADR 0002).
+    if (absence.getLeaveRequestId() != null) {
+      throw ApiException.stateTransitionInvalid();
+    }
     audit.record(AuditAction.ABSENCE_DELETED, crew.getId(), null, mapper.toResponse(absence), null);
     absences.delete(absence);
     absences.flush();

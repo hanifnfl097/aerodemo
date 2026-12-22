@@ -205,7 +205,31 @@ class SecurityIT extends AbstractApiIT {
         Arguments.of(SCHEDULER, "GET", "/api/v1/me/limits"),
         // Baca audit: ADMIN and SCHEDULER
         Arguments.of(CREW, "GET", "/api/v1/audit-events"),
-        Arguments.of(CREW, "GET", "/api/v1/audit-events/" + any));
+        Arguments.of(CREW, "GET", "/api/v1/audit-events/" + any),
+        // Ajukan dan batalkan cuti: CREW; setujui dan tolak cuti: SCHEDULER
+        Arguments.of(ADMIN, "POST", "/api/v1/leave-requests"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/leave-requests"),
+        Arguments.of(ADMIN, "GET", "/api/v1/leave-requests"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/leave-requests/" + any + "/cancel"),
+        Arguments.of(ADMIN, "POST", "/api/v1/leave-requests/" + any + "/approve"),
+        Arguments.of(CREW, "POST", "/api/v1/leave-requests/" + any + "/approve"),
+        Arguments.of(CREW, "POST", "/api/v1/leave-requests/" + any + "/reject"),
+        // Tukar jadwal: CREW mengajukan dan menjawab; SCHEDULER memutuskan
+        Arguments.of(ADMIN, "POST", "/api/v1/swap-requests"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/swap-requests"),
+        Arguments.of(ADMIN, "GET", "/api/v1/swap-requests"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/swap-requests/" + any + "/accept"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/swap-requests/" + any + "/decline"),
+        Arguments.of(SCHEDULER, "POST", "/api/v1/swap-requests/" + any + "/cancel"),
+        Arguments.of(CREW, "POST", "/api/v1/swap-requests/" + any + "/approve"),
+        Arguments.of(ADMIN, "POST", "/api/v1/swap-requests/" + any + "/reject"),
+        // Solver: SCHEDULER only
+        Arguments.of(ADMIN, "POST", "/api/v1/roster-periods/" + any + "/solver-runs"),
+        Arguments.of(CREW, "GET", "/api/v1/roster-periods/" + any + "/solver-runs"),
+        Arguments.of(ADMIN, "GET", "/api/v1/solver-runs/" + any),
+        Arguments.of(CREW, "GET", "/api/v1/solver-runs/" + any + "/suggestions"),
+        Arguments.of(ADMIN, "POST", "/api/v1/solver-runs/" + any + "/accept"),
+        Arguments.of(CREW, "POST", "/api/v1/solver-runs/" + any + "/cancel"));
   }
 
   /** Item 4 for rosters: crew see only PUBLISHED periods and their pairings. */

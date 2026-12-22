@@ -15,6 +15,9 @@ roster:
     enabled: true
     seed-on-startup: false
     password: demo-password-for-tests
+  # Tests call the jobs directly (ScheduledJobsIT, SwapExpiryIT).
+  jobs:
+    enabled: false
 
 logging:
   level:

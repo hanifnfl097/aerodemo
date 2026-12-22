@@ -20,6 +20,11 @@
       <artifactId>roster-persistence</artifactId>
     </dependency>
 
+    <dependency>
+      <groupId>com.google.ortools</groupId>
+      <artifactId>ortools-java</artifactId>
+    </dependency>
+
     <!-- HTTP server only for actuator health (PRD 17.1, 22.2); no controllers. See ADR 0002. -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -66,6 +71,17 @@
       <type>test-jar</type>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>com.aerodemo.roster</groupId>
+      <artifactId>roster-persistence</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jetbrains</groupId>
+      <artifactId>jetCheck</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -76,4 +92,23 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      OR-Tools tests skip themselves on Windows JDKs whose msvcp140.dll is older than 14.40
+      (ADR 0002 item 57), so local Windows coverage is not representative. The JaCoCo check only
+      warns here; CI on Linux runs every solver test and enforces the threshold.
+    -->
+    <profile>
+      <id>windows-coverage-warn-only</id>
+      <activation>
+        <os>
+          <family>windows</family>
+        </os>
+      </activation>
+      <properties>
+        <jacoco.haltOnFailure>false</jacoco.haltOnFailure>
+      </properties>
+    </profile>
+  </profiles>
 </project>

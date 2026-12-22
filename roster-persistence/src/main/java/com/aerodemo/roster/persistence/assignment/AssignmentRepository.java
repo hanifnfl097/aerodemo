@@ -35,4 +35,12 @@ public interface AssignmentRepository
       @Param("crew") UUID crewMemberId, @Param("start") Instant start, @Param("end") Instant end);
 
   List<Assignment> findByPairingIdIn(Collection<UUID> pairingIds);
+
+  /** SOLVER assignments of a period, oldest pairing first (PRD 17.2, 13.10 accept). */
+  @Query(
+      "select a from Assignment a where a.source ="
+          + " com.aerodemo.roster.persistence.assignment.AssignmentSource.SOLVER"
+          + " and a.pairingId in (select p.id from RosterPairing p where p.rosterPeriodId = :period)"
+          + " order by a.spanStart, a.id")
+  List<Assignment> findSolverAssignmentsOfPeriod(@Param("period") UUID periodId);
 }
