@@ -1,0 +1,59 @@
+# swaps: Tukar jadwal antarkru
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar tukar jadwal (peran: SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/swap-requests
+Authorization: Bearer {{accessToken}}
+
+### Mengajukan tukar jadwal (peran: CREW)
+POST {{baseUrl}}/api/v1/swap-requests
+Authorization: Bearer {{accessToken}}
+Idempotency-Key: {{$random.uuid}}
+Content-Type: application/json
+
+{
+  "counterAssignmentId": "{{counterAssignmentId}}",
+  "reason": "Ada acara keluarga",
+  "requesterAssignmentId": "{{requesterAssignmentId}}",
+  "targetCrewMemberId": "{{targetCrewMemberId}}"
+}
+
+### Detail tukar jadwal (peran: SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/swap-requests/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Target menerima tukar jadwal (peran: CREW)
+POST {{baseUrl}}/api/v1/swap-requests/{{id}}/accept
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+
+### Scheduler menyetujui tukar jadwal (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/swap-requests/{{id}}/approve
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "note": "Disetujui"
+}
+
+### Pemohon membatalkan tukar jadwal (peran: CREW)
+POST {{baseUrl}}/api/v1/swap-requests/{{id}}/cancel
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+
+### Target menolak tukar jadwal (peran: CREW)
+POST {{baseUrl}}/api/v1/swap-requests/{{id}}/decline
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+
+### Scheduler menolak tukar jadwal (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/swap-requests/{{id}}/reject
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "note": "Kru target sudah mendekati batas jam terbang"
+}

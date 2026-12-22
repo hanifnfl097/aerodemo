@@ -1,0 +1,80 @@
+# reference: Bandara, tipe pesawat, komplemen
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar tipe pesawat beserta komplemen (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/aircraft-types
+Authorization: Bearer {{accessToken}}
+
+### Membuat tipe pesawat (peran: ADMIN)
+POST {{baseUrl}}/api/v1/aircraft-types
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "code": "A321",
+  "name": "Airbus A321 (fiktif)"
+}
+
+### Detail tipe pesawat (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/aircraft-types/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Memperbarui tipe pesawat (peran: ADMIN)
+PUT {{baseUrl}}/api/v1/aircraft-types/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "code": "A321",
+  "name": "Airbus A321 (fiktif)"
+}
+
+### Mengganti seluruh komplemen (peran: ADMIN)
+PUT {{baseUrl}}/api/v1/aircraft-types/{{id}}/complements
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+[
+  {
+    "position": "FLIGHT_ATTENDANT",
+    "requiredCount": 3
+  }
+]
+
+### Daftar bandara (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/airports
+Authorization: Bearer {{accessToken}}
+
+### Membuat bandara (peran: ADMIN)
+POST {{baseUrl}}/api/v1/airports
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "city": "Praya",
+  "iataCode": "LOP",
+  "icaoCode": "WADL",
+  "name": "Bandara Fiktif Lombok",
+  "timezone": "Asia/Makassar"
+}
+
+### Detail bandara (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/airports/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Memperbarui bandara (peran: ADMIN)
+PUT {{baseUrl}}/api/v1/airports/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "city": "Praya",
+  "iataCode": "LOP",
+  "icaoCode": "WADL",
+  "name": "Bandara Fiktif Lombok",
+  "timezone": "Asia/Makassar"
+}

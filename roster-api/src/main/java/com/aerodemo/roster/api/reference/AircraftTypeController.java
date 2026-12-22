@@ -69,7 +69,9 @@ class AircraftTypeController {
 
   @GetMapping("/{id}")
   @PreAuthorize("isAuthenticated()")
-  @Operation(summary = "Detail tipe pesawat")
+  @Operation(
+      summary = "Detail tipe pesawat",
+      description = "Beserta komplemen per posisi. Semua peran yang login.")
   @ErrorResponses({ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   ResponseEntity<AircraftTypeResponse> get(@PathVariable UUID id) {
     return ETags.ok(service.get(id));

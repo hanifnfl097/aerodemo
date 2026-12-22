@@ -1,0 +1,55 @@
+# pairings: Pairing, leg, duty, kandidat kru
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar pairing (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/pairings
+Authorization: Bearer {{accessToken}}
+
+### Membuat pairing (peran: ADMIN, SCHEDULER)
+POST {{baseUrl}}/api/v1/pairings
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "aircraftTypeId": "{{aircraftTypeId}}",
+  "baseAirportId": "{{baseAirportId}}",
+  "code": "P2701-101",
+  "legs": [
+    {
+      "dutyNo": 1,
+      "flightId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "legNo": 1
+    }
+  ],
+  "periodId": "{{periodId}}"
+}
+
+### Detail pairing (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/pairings/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Menghapus pairing (peran: ADMIN, SCHEDULER)
+DELETE {{baseUrl}}/api/v1/pairings/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+
+### Kandidat kru untuk slot kosong pertama (peran: SCHEDULER)
+GET {{baseUrl}}/api/v1/pairings/{{id}}/candidates?position={{position}}
+Authorization: Bearer {{accessToken}}
+
+### Mengganti seluruh leg pairing (peran: ADMIN, SCHEDULER)
+PUT {{baseUrl}}/api/v1/pairings/{{id}}/legs
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "legs": [
+    {
+      "dutyNo": 1,
+      "flightId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "legNo": 1
+    }
+  ]
+}

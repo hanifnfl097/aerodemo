@@ -56,7 +56,10 @@ class CrewRecordsController {
   @PostMapping("/qualifications")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Menambah type rating")
+  @Operation(
+      summary = "Menambah type rating",
+      description =
+          "Hanya ADMIN. validUntil boleh kosong (tanpa batas); bila diisi harus setelah validFrom.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
@@ -105,7 +108,9 @@ class CrewRecordsController {
   @PostMapping("/credentials")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Menambah kredensial")
+  @Operation(
+      summary = "Menambah kredensial",
+      description = "Hanya ADMIN. validUntil wajib dan harus setelah validFrom.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,

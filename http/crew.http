@@ -1,0 +1,112 @@
+# crew: Kru, kualifikasi, kredensial, absensi
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar kru (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/crew-members
+Authorization: Bearer {{accessToken}}
+
+### Membuat kru (peran: ADMIN)
+POST {{baseUrl}}/api/v1/crew-members
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "baseAirportId": "{{baseAirportId}}",
+  "employeeNo": "AD-1031",
+  "fullName": "Nama Fiktif",
+  "hiredOn": "2026-11-01",
+  "position": "FLIGHT_ATTENDANT",
+  "roleGroup": "CABIN",
+  "status": "ACTIVE"
+}
+
+### Detail kru (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Memperbarui kru (peran: ADMIN)
+PUT {{baseUrl}}/api/v1/crew-members/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "baseAirportId": "{{baseAirportId}}",
+  "employeeNo": "AD-1031",
+  "fullName": "Nama Fiktif",
+  "hiredOn": "2026-11-01",
+  "position": "FLIGHT_ATTENDANT",
+  "roleGroup": "CABIN",
+  "status": "ACTIVE"
+}
+
+### Daftar absensi (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}/absences
+Authorization: Bearer {{accessToken}}
+
+### Menambah absensi manual (peran: ADMIN, SCHEDULER)
+POST {{baseUrl}}/api/v1/crew-members/{{id}}/absences
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "endDate": "2027-01-21",
+  "note": "Pelatihan simulator",
+  "startDate": "2027-01-20",
+  "type": "TRAINING"
+}
+
+### Menghapus absensi manual (peran: ADMIN, SCHEDULER)
+DELETE {{baseUrl}}/api/v1/crew-members/{{id}}/absences/{{absenceId}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+
+### Daftar kredensial beserta daysUntilExpiry (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}/credentials
+Authorization: Bearer {{accessToken}}
+
+### Menambah kredensial (peran: ADMIN)
+POST {{baseUrl}}/api/v1/crew-members/{{id}}/credentials
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "referenceNo": "LIC-04821",
+  "type": "MEDICAL",
+  "validFrom": "2027-01-20",
+  "validUntil": "2028-01-20"
+}
+
+### Memperbarui kredensial (peran: ADMIN)
+PUT {{baseUrl}}/api/v1/crew-members/{{id}}/credentials/{{credentialId}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "referenceNo": "LIC-04821",
+  "type": "MEDICAL",
+  "validFrom": "2027-01-20",
+  "validUntil": "2028-01-20"
+}
+
+### Daftar type rating (peran: ADMIN, SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/crew-members/{{id}}/qualifications
+Authorization: Bearer {{accessToken}}
+
+### Menambah type rating (peran: ADMIN)
+POST {{baseUrl}}/api/v1/crew-members/{{id}}/qualifications
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "aircraftTypeId": "{{aircraftTypeId}}",
+  "validFrom": "2027-01-10",
+  "validUntil": "2030-12-31"
+}
+
+### Menghapus type rating (peran: ADMIN)
+DELETE {{baseUrl}}/api/v1/crew-members/{{id}}/qualifications/{{qualificationId}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"

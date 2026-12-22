@@ -70,7 +70,9 @@ class UserController {
 
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Detail pengguna")
+  @Operation(
+      summary = "Detail pengguna",
+      description = "Hanya ADMIN. Hash kata sandi tidak pernah dikembalikan.")
   @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   ResponseEntity<UserResponse> get(@PathVariable UUID id) {
     return ETags.ok(service.get(id));

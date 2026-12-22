@@ -1,0 +1,2824 @@
+{
+  "info": {
+    "_postman_id": "0786bb72-b9b5-5e86-bbdc-415a8b30fbd2",
+    "name": "Crew Roster Manager API v1",
+    "description": "Dibuat dari docs/api/openapi.json (kontrak beku v1). Isi variabel baseUrl, username, dan password (jangan simpan kata sandi di berkas ini), jalankan auth > Login, lalu request lain memakai accessToken. Data fiktif AeroDemo Airways.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "auth",
+      "description": "Login, refresh token, logout, profil",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Mengembalikan access token (15 menit) dan refresh token (7 hari). Lima kali gagal berturut-turut mengunci akun 15 menit.\n\nPeran: PUBLIC",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Mencabut refresh token milik pengguna sendiri.\n\nPeran: ADMIN, SCHEDULER, CREW",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Profil pengguna yang sedang login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Id, username, peran, dan crewMemberId (bila CREW) dari token yang dipakai.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Memutar refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Token lama dicabut dan pasangan baru dikembalikan. Memakai ulang token yang sudah diputar mencabut semua token aktif pengguna itu.\n\nPeran: PUBLIC",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "users",
+      "description": "Pengelolaan akun (ADMIN)",
+      "item": [
+        {
+          "name": "Daftar pengguna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Urutan: username, role, createdAt.\n\nPeran: ADMIN"
+          }
+        },
+        {
+          "name": "Membuat pengguna",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "Kata sandi minimal 10 karakter.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crewMemberId\": \"{{crewMemberId}}\",\n  \"password\": \"kata-sandi-panjang\",\n  \"role\": \"SCHEDULER\",\n  \"username\": \"scheduler3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail pengguna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya ADMIN. Hash kata sandi tidak pernah dikembalikan.\n\nPeran: ADMIN"
+          }
+        },
+        {
+          "name": "Mengubah pengguna",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Mengubah role, enabled, password, crewMemberId. Mengganti kata sandi atau menonaktifkan akun mencabut semua refresh token pengguna itu.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crewMemberId\": \"{{crewMemberId}}\",\n  \"enabled\": false,\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reference",
+      "description": "Bandara, tipe pesawat, komplemen",
+      "item": [
+        {
+          "name": "Daftar tipe pesawat beserta komplemen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aircraft-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aircraft-types"
+              ]
+            },
+            "description": "Urutan: code, name.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Membuat tipe pesawat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aircraft-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aircraft-types"
+              ]
+            },
+            "description": "Komplemen diisi lewat PUT /aircraft-types/{id}/complements.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"A321\",\n  \"name\": \"Airbus A321 (fiktif)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail tipe pesawat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aircraft-types/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aircraft-types",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Beserta komplemen per posisi. Semua peran yang login.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Memperbarui tipe pesawat",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aircraft-types/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aircraft-types",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"A321\",\n  \"name\": \"Airbus A321 (fiktif)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mengganti seluruh komplemen",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aircraft-types/:id/complements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aircraft-types",
+                ":id",
+                "complements"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Body berupa array `[ { position, requiredCount } ]`, satu entri per posisi. Wajib If-Match dengan versi tipe pesawat; versinya naik setelah penggantian.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"position\": \"FLIGHT_ATTENDANT\",\n    \"requiredCount\": 3\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar bandara",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/airports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "airports"
+              ]
+            },
+            "description": "Urutan: iataCode, name, city.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Membuat bandara",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/airports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "airports"
+              ]
+            },
+            "description": "Hanya ADMIN. Kode IATA tiga huruf besar dan unik; timezone nama zona IANA.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Praya\",\n  \"iataCode\": \"LOP\",\n  \"icaoCode\": \"WADL\",\n  \"name\": \"Bandara Fiktif Lombok\",\n  \"timezone\": \"Asia/Makassar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail bandara",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/airports/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "airports",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Semua peran yang login.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Memperbarui bandara",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/airports/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "airports",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Praya\",\n  \"iataCode\": \"LOP\",\n  \"icaoCode\": \"WADL\",\n  \"name\": \"Bandara Fiktif Lombok\",\n  \"timezone\": \"Asia/Makassar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "crew",
+      "description": "Kru, kualifikasi, kredensial, absensi",
+      "item": [
+        {
+          "name": "Daftar kru",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members"
+              ]
+            },
+            "description": "Urutan: employeeNo, fullName, position, hiredOn.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Membuat kru",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members"
+              ]
+            },
+            "description": "Hanya ADMIN. employeeNo unik; posisi harus sesuai kelompok peran (PRD 7.3). 201 dengan ETag.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1031\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail kru",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Kru hanya dapat melihat datanya sendiri.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Memperbarui kru",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match. Status INACTIVE tidak menghapus penugasan; validasi memunculkan CREW_INACTIVE untuk kru itu.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1031\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar absensi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/absences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "absences"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Absensi yang bersinggungan dengan [from, to], keduanya inklusif.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menambah absensi manual",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/absences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "absences"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Tumpang tindih dengan absensi lain milik kru yang sama: DUPLICATE_RESOURCE.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2027-01-21\",\n  \"note\": \"Pelatihan simulator\",\n  \"startDate\": \"2027-01-20\",\n  \"type\": \"TRAINING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Menghapus absensi manual",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/absences/:absenceId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "absences",
+                ":absenceId"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                },
+                {
+                  "key": "absenceId",
+                  "value": "{{absenceId}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match. Absensi dari cuti yang disetujui tidak bisa dihapus di sini: 409 STATE_TRANSITION_INVALID.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Daftar kredensial beserta daysUntilExpiry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "credentials"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Kru hanya untuk datanya sendiri.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menambah kredensial",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "credentials"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya ADMIN. validUntil wajib dan harus setelah validFrom.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"referenceNo\": \"LIC-04821\",\n  \"type\": \"MEDICAL\",\n  \"validFrom\": \"2027-01-20\",\n  \"validUntil\": \"2028-01-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Memperbarui kredensial",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/credentials/:credentialId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "credentials",
+                ":credentialId"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                },
+                {
+                  "key": "credentialId",
+                  "value": "{{credentialId}}"
+                }
+              ]
+            },
+            "description": "Misalnya perpanjangan. Wajib If-Match.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"referenceNo\": \"LIC-04821\",\n  \"type\": \"MEDICAL\",\n  \"validFrom\": \"2027-01-20\",\n  \"validUntil\": \"2028-01-20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar type rating",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/qualifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "qualifications"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Kru hanya untuk datanya sendiri.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menambah type rating",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/qualifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "qualifications"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya ADMIN. validUntil boleh kosong (tanpa batas); bila diisi harus setelah validFrom.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aircraftTypeId\": \"{{aircraftTypeId}}\",\n  \"validFrom\": \"2027-01-10\",\n  \"validUntil\": \"2030-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Menghapus type rating",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/qualifications/:qualificationId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "qualifications",
+                ":qualificationId"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                },
+                {
+                  "key": "qualificationId",
+                  "value": "{{qualificationId}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match.\n\nPeran: ADMIN"
+          }
+        }
+      ]
+    },
+    {
+      "name": "roster-periods",
+      "description": "Periode roster",
+      "item": [
+        {
+          "name": "Daftar periode roster",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods"
+              ]
+            },
+            "description": "Kru hanya melihat periode PUBLISHED. Urutan: startDate, name, status.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Membuat periode roster",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods"
+              ]
+            },
+            "description": "Status awal DRAFT. Rentang yang tumpang tindih dengan periode lain ditolak.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2027-02-28\",\n  \"name\": \"2027-02\",\n  \"startDate\": \"2027-02-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail periode roster",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Kru hanya untuk periode PUBLISHED.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Mengarsipkan periode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id",
+                "archive"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "PUBLISHED menjadi ARCHIVED dan hanya bisa dibaca. Wajib If-Match.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Menerbitkan periode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id",
+                "publish"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "DRAFT menjadi PUBLISHED bila tidak ada pelanggaran ERROR dan, bila publish.require-full-complement aktif, tidak ada COMPLEMENT_INCOMPLETE. Mengirim notifikasi ROSTER_PUBLISHED ke kru yang bertugas. Wajib If-Match; mendukung Idempotency-Key.\n\nPeran: SCHEDULER"
+          }
+        },
+        {
+          "name": "Membuka kembali periode terbit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id/reopen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id",
+                "reopen"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "PUBLISHED menjadi DRAFT. Alasan wajib dan dicatat di audit. Wajib If-Match.\n\nPeran: ADMIN",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Koreksi jadwal karena perubahan armada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ringkasan periode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id",
+                "summary"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Jumlah pairing ACTIVE, kursi menurut komplemen dan yang terisi, jumlah ERROR dan WARNING periode, serta jam terbang tiap kru yang bertugas.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Validasi seluruh periode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:id/violations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":id",
+                "violations"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Menjalankan semua aturan untuk seluruh kru dan pairing periode. Filter opsional digabung dengan AND; errors dan warnings menghitung daftar yang dikembalikan.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "flights",
+      "description": "Penerbangan dalam periode",
+      "item": [
+        {
+          "name": "Daftar penerbangan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/flights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "flights"
+              ]
+            },
+            "description": "from/to menyaring jam berangkat, [from, to). unassigned=true: belum masuk pairing. Urutan: schedDeparture, flightNo.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Membuat penerbangan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/flights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "flights"
+              ]
+            },
+            "description": "Hanya pada periode DRAFT. Berangkat dan tiba jatuh pada tanggal periode menurut roster.calendar-zone.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aircraftTypeId\": \"{{aircraftTypeId}}\",\n  \"destinationId\": \"{{destinationId}}\",\n  \"flightNo\": \"AD301\",\n  \"originId\": \"{{originId}}\",\n  \"periodId\": \"{{periodId}}\",\n  \"schedArrival\": \"2027-01-05T02:30:00Z\",\n  \"schedDeparture\": \"2027-01-05T01:00:00Z\",\n  \"status\": \"SCHEDULED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail penerbangan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/flights/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "flights",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "ADMIN dan SCHEDULER. Waktu dalam UTC; ETag untuk perubahan berikutnya.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Mengubah penerbangan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/flights/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "flights",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya pada periode DRAFT. Bila penerbangan sudah masuk pairing, rentang pairing dan penugasannya dihitung ulang lalu aturan divalidasi ulang dalam transaksi yang sama; pelanggaran dibalas PAIRING_INVALID.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aircraftTypeId\": \"{{aircraftTypeId}}\",\n  \"destinationId\": \"{{destinationId}}\",\n  \"flightNo\": \"AD301\",\n  \"originId\": \"{{originId}}\",\n  \"schedArrival\": \"2027-01-05T02:30:00Z\",\n  \"schedDeparture\": \"2027-01-05T01:00:00Z\",\n  \"status\": \"SCHEDULED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Menghapus penerbangan",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/flights/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "flights",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya bila belum masuk pairing.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pairings",
+      "description": "Pairing, leg, duty, kandidat kru",
+      "item": [
+        {
+          "name": "Daftar pairing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings"
+              ]
+            },
+            "description": "from/to memilih pairing yang rentangnya beririsan dengan [from, to). unfilled=true: komplemen belum penuh. Kru hanya melihat pairing periode PUBLISHED yang ditugaskan kepadanya. Urutan: spanStart, code.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Membuat pairing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings"
+              ]
+            },
+            "description": "Leg harus memenuhi aturan PRD 7.4; PAIRING_INVALID menyebut setiap aturan yang dilanggar di details. Hanya pada periode DRAFT.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aircraftTypeId\": \"{{aircraftTypeId}}\",\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"code\": \"P2701-101\",\n  \"legs\": [\n    {\n      \"dutyNo\": 1,\n      \"flightId\": \"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"legNo\": 1\n    }\n  ],\n  \"periodId\": \"{{periodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail pairing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Leg dengan detail penerbangan, duty kokpit dan kabin (report dan release dari roster.duty), komplemen, dan penugasan terisi.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menghapus pairing",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya bila tanpa penugasan dan periode DRAFT. Penerbangannya tetap ada.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Kandidat kru untuk slot kosong pertama",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings/:id/candidates?position={{position}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings",
+                ":id",
+                "candidates"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "position",
+                  "value": "{{position}}"
+                }
+              ]
+            },
+            "description": "Kru aktif berposisi itu yang belum ada di pairing, dengan hasil validasi dry-run. Urutan: layak dulu; lalu kru kokpit menurut sisa batas jam terkecil (7 hari, bulan, tahun) sesudah pairing ditambahkan, dari yang terbanyak; lalu employeeNo. Daftar kosong bila posisi itu sudah penuh.\n\nPeran: SCHEDULER"
+          }
+        },
+        {
+          "name": "Mengganti seluruh leg pairing",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pairings/:id/legs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pairings",
+                ":id",
+                "legs"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Span penugasan yang ada ikut dihitung ulang dan kru terkait divalidasi ulang; tumpang tindih atau ERROR membatalkan perubahan dengan PAIRING_INVALID beserta violations.\n\nPeran: ADMIN, SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legs\": [\n    {\n      \"dutyNo\": 1,\n      \"flightId\": \"7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"legNo\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "assignments",
+      "description": "Penugasan kru ke slot pairing",
+      "item": [
+        {
+          "name": "Daftar penugasan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments"
+              ]
+            },
+            "description": "from/to memilih penugasan yang rentangnya beririsan dengan [from, to). Urutan: spanStart, position, slotNo.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Membuat penugasan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments"
+              ]
+            },
+            "description": "Alur PRD 13.5. Pada periode PUBLISHED wajib changeReason. Mendukung Idempotency-Key (maksimal 80 karakter); respons yang diputar ulang membawa header Idempotent-Replayed: true.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crewMemberId\": \"{{crewMemberId}}\",\n  \"pairingId\": \"{{pairingId}}\",\n  \"position\": \"CAPTAIN\",\n  \"slotNo\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Validasi dry-run penugasan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assignments/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments",
+                "validate"
+              ]
+            },
+            "description": "Body sama dengan pembuatan. Tidak menyimpan apa pun; hasil aturan selalu 200.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crewMemberId\": \"{{crewMemberId}}\",\n  \"pairingId\": \"{{pairingId}}\",\n  \"position\": \"CAPTAIN\",\n  \"slotNo\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mengganti kru pada penugasan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assignments/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Validasi sama dengan pembuatan. Pada periode PUBLISHED wajib changeReason.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"crewMemberId\": \"0b6f3c1e-5d2a-4a8e-9f61-2c7d8e9a1b34\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Menghapus penugasan",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assignments/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Pada periode PUBLISHED kirim query changeReason (5 sampai 200 karakter). Penugasan yang masih ada di permintaan tukar jadwal terbuka: 409 STATE_TRANSITION_INVALID.\n\nPeran: SCHEDULER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "schedule",
+      "description": "Jadwal dan batas jam kru, iCal",
+      "item": [
+        {
+          "name": "Sisa batas jam terbang kru tertentu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/limits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "limits"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Seperti /me/limits, menghitung semua penugasan termasuk periode DRAFT. Kru hanya untuk dirinya sendiri (sama dengan /me/limits); kru lain NOT_FOUND.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Jadwal kru tertentu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/crew-members/:id/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "crew-members",
+                ":id",
+                "schedule"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Seperti /me/schedule, termasuk periode DRAFT. Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 92 hari. Kru hanya untuk dirinya sendiri (sama dengan /me/schedule); kru lain NOT_FOUND.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Sisa batas jam terbang kru yang sedang login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/limits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "limits"
+              ]
+            },
+            "description": "R01 sampai R04 pada akhir hari asOf (default hari ini dalam calendar-zone), dihitung dari periode yang sudah terbit. Kru kabin: applicable false dan limits kosong.\n\nPeran: CREW"
+          }
+        },
+        {
+          "name": "Jadwal kru yang sedang login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "schedule"
+              ]
+            },
+            "description": "Pairing, duty, leg, dan absensi dari periode yang sudah terbit (PUBLISHED atau ARCHIVED). Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 92 hari. NOT_FOUND bila akun tidak terhubung ke kru.\n\nPeran: CREW"
+          }
+        }
+      ]
+    },
+    {
+      "name": "leave",
+      "description": "Pengajuan dan keputusan cuti",
+      "item": [
+        {
+          "name": "Daftar pengajuan cuti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests"
+              ]
+            },
+            "description": "Kru hanya melihat miliknya; crewMemberId hanya untuk scheduler. from/to memilih pengajuan yang beririsan dengan [from, to] (inklusif). Terbaru dulu.\n\nPeran: SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Mengajukan cuti",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests"
+              ]
+            },
+            "description": "Untuk diri sendiri. type ANNUAL_LEAVE, TRAINING, atau OTHER (SICK tidak diajukan). Tanggal mulai tidak boleh lampau; rentang tidak boleh beririsan dengan absensi atau pengajuan PENDING lain. 201 beserta conflicts[]: penugasan pada rentang itu.\n\nPeran: CREW",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endDate\": \"2027-01-22\",\n  \"reason\": \"Acara keluarga\",\n  \"startDate\": \"2027-01-20\",\n  \"type\": \"ANNUAL_LEAVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail pengajuan cuti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Pengajuan PENDING disertai conflicts[] terkini. Milik kru lain: 404.\n\nPeran: SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menyetujui cuti",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests/:id/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests",
+                ":id",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match. Masih ada penugasan pada rentang itu: 422 LEAVE_CONFLICTS_WITH_ASSIGNMENTS beserta violations. Efek: absensi dibuat, notifikasi LEAVE_DECIDED, audit.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Selamat berlibur\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Membatalkan pengajuan cuti",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Oleh kru pemohon, hanya saat PENDING. Milik kru lain: 404.\n\nPeran: CREW"
+          }
+        },
+        {
+          "name": "Menolak cuti",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leave-requests/:id/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-requests",
+                ":id",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Wajib If-Match dan note. Efek: notifikasi LEAVE_DECIDED, audit.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Kru pengganti tidak tersedia\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "swaps",
+      "description": "Tukar jadwal antarkru",
+      "item": [
+        {
+          "name": "Daftar tukar jadwal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests"
+              ]
+            },
+            "description": "Kru melihat yang melibatkan dirinya; scheduler melihat semua. Terbaru dulu.\n\nPeran: SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Mengajukan tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests"
+              ]
+            },
+            "description": "Pemohon pemilik requesterAssignmentId; target aktif, berposisi sama, bukan pemohon; counterAssignmentId (opsional) milik target. Periode harus PUBLISHED dan keberangkatan pertama paling cepat roster.swap.min-notice (48 jam) lagi. Dry-run engine sesudah tukar; ERROR menjadi 422 SWAP_ILLEGAL. Satu penugasan hanya punya satu permintaan terbuka (409 DUPLICATE_RESOURCE). Mendukung Idempotency-Key.\n\nPeran: CREW",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"counterAssignmentId\": \"{{counterAssignmentId}}\",\n  \"reason\": \"Ada acara keluarga\",\n  \"requesterAssignmentId\": \"{{requesterAssignmentId}}\",\n  \"targetCrewMemberId\": \"{{targetCrewMemberId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail tukar jadwal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Beserta validationSnapshot. Kru yang bukan pihak terkait: 404.\n\nPeran: SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Target menerima tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id",
+                "accept"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "PENDING_PEER menjadi PENDING_SCHEDULER; semua scheduler mendapat notifikasi. Wajib If-Match.\n\nPeran: CREW"
+          }
+        },
+        {
+          "name": "Scheduler menyetujui tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya dari PENDING_SCHEDULER. Validasi ulang pada data terkini; ERROR menjadi 422 SWAP_ILLEGAL dan status tetap. Bila lolos, kru pada penugasan ditukar (source SWAP) dalam satu transaksi, notifikasi SWAP_DECIDED ke kedua kru. Wajib If-Match.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Disetujui\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Pemohon membatalkan tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Dari PENDING_PEER atau PENDING_SCHEDULER menjadi CANCELLED. Wajib If-Match.\n\nPeran: CREW"
+          }
+        },
+        {
+          "name": "Target menolak tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id",
+                "decline"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "PENDING_PEER menjadi REJECTED. Wajib If-Match.\n\nPeran: CREW"
+          }
+        },
+        {
+          "name": "Scheduler menolak tukar jadwal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "\"{{version}}\""
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/swap-requests/:id/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "swap-requests",
+                ":id",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya dari PENDING_SCHEDULER. Wajib If-Match dan note.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Kru target sudah mendekati batas jam terbang\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "solver",
+      "description": "Solver roster otomatis (CP-SAT)",
+      "item": [
+        {
+          "name": "Riwayat solver run periode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:periodId/solver-runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":periodId",
+                "solver-runs"
+              ],
+              "variable": [
+                {
+                  "key": "periodId",
+                  "value": "{{periodId}}"
+                }
+              ]
+            },
+            "description": "Terbaru dulu.\n\nPeran: SCHEDULER"
+          }
+        },
+        {
+          "name": "Meminta solver run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/roster-periods/:periodId/solver-runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roster-periods",
+                ":periodId",
+                "solver-runs"
+              ],
+              "variable": [
+                {
+                  "key": "periodId",
+                  "value": "{{periodId}}"
+                }
+              ]
+            },
+            "description": "Mengantrekan run untuk periode DRAFT; worker solver mengambilnya. Body boleh kosong: timeLimitSeconds 60, lockExisting true, weights.fairness 5. Mendukung Idempotency-Key. 202 dengan status QUEUED.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lockExisting\": true,\n  \"timeLimitSeconds\": 60,\n  \"weights\": {\n    \"fairness\": 5\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Detail solver run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/solver-runs/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "solver-runs",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Status, params, stats (PRD 17.5), jumlah usulan, dan errorMessage.\n\nPeran: SCHEDULER"
+          }
+        },
+        {
+          "name": "Menerima usulan solver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/solver-runs/:id/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "solver-runs",
+                ":id",
+                "accept"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Hanya dari SUCCEEDED dan periode DRAFT. Tiap usulan divalidasi ulang terhadap roster terkini; yang lolos disimpan sebagai penugasan SOLVER, yang gagal masuk rejected[] dengan code SLOT_TAKEN, CREW_TAKEN, PAIRING_CANCELLED, atau RULE_ERROR. Run dengan lockExisting=false lebih dulu menghapus penugasan SOLVER lama periode itu. Aman diulang.\n\nPeran: SCHEDULER",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"ALL\",\n  \"suggestionIds\": [\n    \"{{suggestionIds}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Membatalkan solver run",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/solver-runs/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "solver-runs",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Dari QUEUED atau RUNNING menjadi CANCELLED. Worker menghentikan pencarian pada heartbeat berikutnya; hasilnya tidak disimpan.\n\nPeran: SCHEDULER"
+          }
+        },
+        {
+          "name": "Usulan solver run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/solver-runs/:id/suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "solver-runs",
+                ":id",
+                "suggestions"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Usulan terurut menurut keberangkatan pairing, ditambah violations dari roster terkini dengan semua usulan dipasang. Pelanggaran sebuah usulan memuat id usulan itu di assignmentIds.\n\nPeran: SCHEDULER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "notifications",
+      "description": "Notifikasi milik pengguna",
+      "item": [
+        {
+          "name": "Notifikasi milik pengguna yang login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications"
+              ]
+            },
+            "description": "Terbaru dulu. unread=true hanya yang belum dibaca. Tidak mendukung sort.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menandai semua notifikasi dibaca",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Semua notifikasi milik pengguna yang login. Idempoten. 204.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        },
+        {
+          "name": "Menandai satu notifikasi dibaca",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/:id/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                ":id",
+                "read"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Aman diulang. Notifikasi milik pengguna lain dijawab NOT_FOUND.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        }
+      ]
+    },
+    {
+      "name": "audit",
+      "description": "Jejak audit (hanya baca)",
+      "item": [
+        {
+          "name": "Daftar kejadian audit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-events"
+              ]
+            },
+            "description": "Terbaru dulu; urutan tidak bisa diubah. since eksklusif, from/to = [from, to). before/after hanya ada di detail.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        },
+        {
+          "name": "Detail kejadian audit beserta before dan after",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit-events/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-events",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}"
+                }
+              ]
+            },
+            "description": "Satu kejadian lengkap dengan before dan after (PRD 13.7).\n\nPeran: ADMIN, SCHEDULER"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": "scheduler1"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "version",
+      "value": "0"
+    },
+    {
+      "key": "absenceId",
+      "value": ""
+    },
+    {
+      "key": "aircraftTypeId",
+      "value": ""
+    },
+    {
+      "key": "baseAirportId",
+      "value": ""
+    },
+    {
+      "key": "counterAssignmentId",
+      "value": ""
+    },
+    {
+      "key": "credentialId",
+      "value": ""
+    },
+    {
+      "key": "crewMemberId",
+      "value": ""
+    },
+    {
+      "key": "destinationId",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "originId",
+      "value": ""
+    },
+    {
+      "key": "pairingId",
+      "value": ""
+    },
+    {
+      "key": "periodId",
+      "value": ""
+    },
+    {
+      "key": "position",
+      "value": ""
+    },
+    {
+      "key": "qualificationId",
+      "value": ""
+    },
+    {
+      "key": "requesterAssignmentId",
+      "value": ""
+    },
+    {
+      "key": "suggestionIds",
+      "value": ""
+    },
+    {
+      "key": "targetCrewMemberId",
+      "value": ""
+    }
+  ]
+}

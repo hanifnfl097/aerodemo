@@ -57,7 +57,9 @@ class NotificationController {
   @PostMapping("/read-all")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @PreAuthorize("hasAnyRole('ADMIN', 'SCHEDULER', 'CREW')")
-  @Operation(summary = "Menandai semua notifikasi dibaca")
+  @Operation(
+      summary = "Menandai semua notifikasi dibaca",
+      description = "Semua notifikasi milik pengguna yang login. Idempoten. 204.")
   void readAll() {
     service.markAllRead();
   }

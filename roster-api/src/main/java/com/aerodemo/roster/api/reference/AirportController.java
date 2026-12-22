@@ -56,7 +56,9 @@ class AirportController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasRole('ADMIN')")
-  @Operation(summary = "Membuat bandara")
+  @Operation(
+      summary = "Membuat bandara",
+      description = "Hanya ADMIN. Kode IATA tiga huruf besar dan unik; timezone nama zona IANA.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.VALIDATION_FAILED,
@@ -72,7 +74,7 @@ class AirportController {
 
   @GetMapping("/{id}")
   @PreAuthorize("isAuthenticated()")
-  @Operation(summary = "Detail bandara")
+  @Operation(summary = "Detail bandara", description = "Semua peran yang login.")
   @ErrorResponses({ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   ResponseEntity<AirportResponse> get(@PathVariable UUID id) {
     return ETags.ok(service.get(id));

@@ -35,7 +35,7 @@ public final class AssignmentDtos {
           String changeReason) {}
 
   public record AssignmentUpdateRequest(
-      @NotNull UUID crewMemberId,
+      @Schema(example = "0b6f3c1e-5d2a-4a8e-9f61-2c7d8e9a1b34") @NotNull UUID crewMemberId,
       @Schema(description = "Wajib 5 sampai 200 karakter bila periode PUBLISHED", nullable = true)
           @Size(min = REASON_MIN, max = REASON_MAX)
           String changeReason) {}

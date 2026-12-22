@@ -1,0 +1,48 @@
+# flights: Penerbangan dalam periode
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar penerbangan (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/flights
+Authorization: Bearer {{accessToken}}
+
+### Membuat penerbangan (peran: ADMIN, SCHEDULER)
+POST {{baseUrl}}/api/v1/flights
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "aircraftTypeId": "{{aircraftTypeId}}",
+  "destinationId": "{{destinationId}}",
+  "flightNo": "AD301",
+  "originId": "{{originId}}",
+  "periodId": "{{periodId}}",
+  "schedArrival": "2027-01-05T02:30:00Z",
+  "schedDeparture": "2027-01-05T01:00:00Z",
+  "status": "SCHEDULED"
+}
+
+### Detail penerbangan (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/flights/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Mengubah penerbangan (peran: ADMIN, SCHEDULER)
+PUT {{baseUrl}}/api/v1/flights/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "aircraftTypeId": "{{aircraftTypeId}}",
+  "destinationId": "{{destinationId}}",
+  "flightNo": "AD301",
+  "originId": "{{originId}}",
+  "schedArrival": "2027-01-05T02:30:00Z",
+  "schedDeparture": "2027-01-05T01:00:00Z",
+  "status": "SCHEDULED"
+}
+
+### Menghapus penerbangan (peran: ADMIN, SCHEDULER)
+DELETE {{baseUrl}}/api/v1/flights/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"

@@ -1,0 +1,47 @@
+# leave: Pengajuan dan keputusan cuti
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar pengajuan cuti (peran: SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/leave-requests
+Authorization: Bearer {{accessToken}}
+
+### Mengajukan cuti (peran: CREW)
+POST {{baseUrl}}/api/v1/leave-requests
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "endDate": "2027-01-22",
+  "reason": "Acara keluarga",
+  "startDate": "2027-01-20",
+  "type": "ANNUAL_LEAVE"
+}
+
+### Detail pengajuan cuti (peran: SCHEDULER, CREW)
+GET {{baseUrl}}/api/v1/leave-requests/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Menyetujui cuti (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/leave-requests/{{id}}/approve
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "note": "Selamat berlibur"
+}
+
+### Membatalkan pengajuan cuti (peran: CREW)
+POST {{baseUrl}}/api/v1/leave-requests/{{id}}/cancel
+Authorization: Bearer {{accessToken}}
+
+### Menolak cuti (peran: SCHEDULER)
+POST {{baseUrl}}/api/v1/leave-requests/{{id}}/reject
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "note": "Kru pengganti tidak tersedia"
+}

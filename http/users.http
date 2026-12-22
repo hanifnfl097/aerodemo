@@ -1,0 +1,35 @@
+# users: Pengelolaan akun (ADMIN)
+# Dibuat dari docs/api/openapi.json. Jalankan auth.http > Login dulu; token disimpan global.
+# Ganti {{id}} dan variabel lain di http-client.env.json, versi dari ETag respons sebelumnya.
+
+### Daftar pengguna (peran: ADMIN)
+GET {{baseUrl}}/api/v1/users
+Authorization: Bearer {{accessToken}}
+
+### Membuat pengguna (peran: ADMIN)
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "crewMemberId": "{{crewMemberId}}",
+  "password": "kata-sandi-panjang",
+  "role": "SCHEDULER",
+  "username": "scheduler3"
+}
+
+### Detail pengguna (peran: ADMIN)
+GET {{baseUrl}}/api/v1/users/{{id}}
+Authorization: Bearer {{accessToken}}
+
+### Mengubah pengguna (peran: ADMIN)
+PATCH {{baseUrl}}/api/v1/users/{{id}}
+Authorization: Bearer {{accessToken}}
+If-Match: "{{version}}"
+Content-Type: application/json
+
+{
+  "crewMemberId": "{{crewMemberId}}",
+  "enabled": false,
+  "role": "ADMIN"
+}
