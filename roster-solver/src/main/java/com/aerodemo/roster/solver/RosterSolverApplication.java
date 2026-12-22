@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Solver worker (PRD 17). It serves no API; its HTTP port only exposes actuator health. The queue
- * worker and CP-SAT model arrive in M5.
+ * Solver worker (PRD 17): takes queued solver runs, builds the CP-SAT model and stores suggestions.
+ * It serves no API; its HTTP port only exposes actuator health.
  */
 @SpringBootApplication
 public class RosterSolverApplication {

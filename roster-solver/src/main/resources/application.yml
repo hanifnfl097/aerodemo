@@ -2,6 +2,9 @@
 spring:
   application:
     name: roster-solver
+  # Rule limits, duty offsets and calendar zone shared with the API (ADR 0002 item 48).
+  config:
+    import: classpath:roster-defaults.yml
   datasource:
     hikari:
       maximum-pool-size: 10
@@ -14,6 +17,19 @@ spring:
     # start order between api and solver does not matter.
     enabled: true
     locations: classpath:db/migration
+
+# PRD 17.1 worker settings; every value can be overridden through the environment.
+roster:
+  solver:
+    poll-interval: PT5S
+    heartbeat-interval: PT10S
+    stale-after: PT60S
+    recovery-interval: PT1M
+    # 0 = min(4, CPUs) (PRD 17.1); ROSTER_SOLVER_WORKERS overrides it (PRD 21.3).
+    workers: ${ROSTER_SOLVER_WORKERS:0}
+    max-duty-dates-per-7-days: 6
+    unfilled-weight: 100000
+    worker-id: ${ROSTER_SOLVER_WORKER_ID:}
 
 server:
   port: 8081
@@ -31,7 +47,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState, db
+          include: readinessState, db, ortools
   info:
     env:
       enabled: false

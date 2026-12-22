@@ -16,11 +16,17 @@ public final class Properties {
   private Properties() {}
 
   public static <T> void forAll(String name, Generator<T> generator, Predicate<T> property) {
+    forAll(name, ITERATIONS, generator, property);
+  }
+
+  /** With fewer iterations, for properties whose single check is expensive (solver runs). */
+  public static <T> void forAll(
+      String name, int iterations, Generator<T> generator, Predicate<T> property) {
     long seed = Long.getLong("property.seed", DEFAULT_SEED);
-    System.out.println("Property '" + name + "' seed=" + seed);
+    System.out.println("Property '" + name + "' seed=" + seed + " iterations=" + iterations);
     PropertyChecker.customized()
         .withSeed(seed)
-        .withIterationCount(ITERATIONS)
+        .withIterationCount(iterations)
         .silent()
         .forAll(generator, property);
   }

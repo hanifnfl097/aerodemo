@@ -48,6 +48,7 @@ public class SolverRunStore {
       UUID id,
       UUID solverRunId,
       UUID pairingId,
+      String pairingCode,
       UUID crewMemberId,
       Position position,
       int slotNo) {}
@@ -131,7 +132,7 @@ public class SolverRunStore {
   public List<Suggestion> suggestions(UUID solverRunId) {
     return jdbc.query(
         """
-        select s.id, s.solver_run_id, s.pairing_id, s.crew_member_id, s.position, s.slot_no
+        select s.id, s.solver_run_id, s.pairing_id, p.code, s.crew_member_id, s.position, s.slot_no
           from solver_suggestions s
           join pairings p on p.id = s.pairing_id
          where s.solver_run_id = :run
@@ -139,6 +140,16 @@ public class SolverRunStore {
         """,
         Map.of("run", solverRunId),
         SolverRunStore::suggestion);
+  }
+
+  /** Number of suggestions per run, for run summaries. */
+  public int suggestionCount(UUID solverRunId) {
+    Integer count =
+        jdbc.queryForObject(
+            "select count(*) from solver_suggestions where solver_run_id = :run",
+            Map.of("run", solverRunId),
+            Integer.class);
+    return count == null ? 0 : count;
   }
 
   /** The given suggestions of a run; ids of another run are ignored. */
@@ -150,6 +161,24 @@ public class SolverRunStore {
   }
 
   // ---- worker side ----
+
+  /** Active pairings of a period: the ones a run fills (PRD 17.2). */
+  public List<UUID> activePairingIds(UUID rosterPeriodId) {
+    return jdbc.queryForList(
+        "select id from pairings where roster_period_id = :period and status = 'ACTIVE'"
+            + " order by span_start, code",
+        Map.of("period", rosterPeriodId),
+        UUID.class);
+  }
+
+  /** SOLVER assignments of a period: released when a run does not lock existing ones. */
+  public List<UUID> solverAssignmentIds(UUID rosterPeriodId) {
+    return jdbc.queryForList(
+        "select a.id from assignments a join pairings p on p.id = a.pairing_id"
+            + " where p.roster_period_id = :period and a.source = 'SOLVER' order by a.id",
+        Map.of("period", rosterPeriodId),
+        UUID.class);
+  }
 
   /**
    * Takes the oldest QUEUED run (PRD 8, 17.1 step 1): {@code FOR UPDATE SKIP LOCKED}, so two
@@ -309,6 +338,7 @@ public class SolverRunStore {
         rs.getObject("id", UUID.class),
         rs.getObject("solver_run_id", UUID.class),
         rs.getObject("pairing_id", UUID.class),
+        rs.getString("code"),
         rs.getObject("crew_member_id", UUID.class),
         Position.valueOf(rs.getString("position")),
         rs.getInt("slot_no"));
