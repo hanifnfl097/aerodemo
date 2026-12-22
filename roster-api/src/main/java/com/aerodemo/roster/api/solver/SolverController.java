@@ -29,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 /** PRD 13.10: scheduler-only solver runs. */
 @RestController
 @Tag(name = "solver")
-@PreAuthorize("hasRole('SCHEDULER')")
 class SolverController {
 
   private final SolverRunService service;
@@ -39,6 +38,7 @@ class SolverController {
   }
 
   @PostMapping("/roster-periods/{periodId}/solver-runs")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Meminta solver run",
       description =
@@ -73,6 +73,7 @@ class SolverController {
   }
 
   @GetMapping("/roster-periods/{periodId}/solver-runs")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(summary = "Riwayat solver run periode", description = "Terbaru dulu.")
   @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND, ErrorCode.MALFORMED_REQUEST})
   List<SolverRunResponse> history(@PathVariable UUID periodId) {
@@ -80,6 +81,7 @@ class SolverController {
   }
 
   @GetMapping("/solver-runs/{id}")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Detail solver run",
       description = "Status, params, stats (PRD 17.5), jumlah usulan, dan errorMessage.")
@@ -89,6 +91,7 @@ class SolverController {
   }
 
   @GetMapping("/solver-runs/{id}/suggestions")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Usulan solver run",
       description =
@@ -101,6 +104,7 @@ class SolverController {
   }
 
   @PostMapping("/solver-runs/{id}/accept")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Menerima usulan solver",
       description =
@@ -122,6 +126,7 @@ class SolverController {
   }
 
   @PostMapping("/solver-runs/{id}/cancel")
+  @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
       summary = "Membatalkan solver run",
       description =

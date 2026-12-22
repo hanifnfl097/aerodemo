@@ -120,4 +120,58 @@ class ConcurrencyIT extends RosterFixtures {
         .isEqualTo("VERSION_CONFLICT");
     assertThat(versionOf("assignments", id)).isEqualTo(1);
   }
+
+  /**
+   * PRD 15.1 last row: a swap approval and an assignment change for the same crew member. Both lock
+   * the crew row, so one waits and then validates on the state the other left.
+   */
+  @Test
+  void swapApprovalRacesAnAssignmentChange() throws Exception {
+    UUID offered =
+        UUID.fromString(read(assign(pairingId("P2701-T6-A"), "AD-1003", "CAPTAIN", 1), "$.id"));
+    setPeriodStatus("PUBLISHED");
+    UUID swap =
+        UUID.fromString(
+            read(
+                mockMvc
+                    .perform(
+                        withJson(
+                            as(CREW, post("/api/v1/swap-requests")),
+                            Map.of(
+                                "requesterAssignmentId",
+                                offered,
+                                "targetCrewMemberId",
+                                crewId("AD-1001"))))
+                    .andReturn(),
+                "$.id"));
+    mockMvc.perform(
+        as("ad-1001", post("/api/v1/swap-requests/" + swap + "/accept"))
+            .header(HttpHeaders.IF_MATCH, "\"0\""));
+    Map<String, Object> overlapping =
+        assignmentBody(pairingId("P2701-T6-B"), crewId("AD-1001"), "CAPTAIN", 1);
+    overlapping.put("changeReason", "Kru pengganti mendadak");
+
+    List<MvcResult> results =
+        race(
+            as(SCHEDULER, post("/api/v1/swap-requests/" + swap + "/approve"))
+                .header(HttpHeaders.IF_MATCH, "\"1\""),
+            withJson(as("scheduler2", post("/api/v1/assignments")), overlapping));
+
+    List<Integer> statuses = statuses(results);
+    assertThat(statuses).containsAnyOf(200, 201).contains(422);
+    MvcResult loser = withStatus(results, 422);
+    String code = JsonPath.read(body(loser), "$.code");
+    if (statuses.get(0) == 200) {
+      assertThat(code).isEqualTo("ASSIGNMENT_REJECTED");
+    } else {
+      assertThat(code).isEqualTo("SWAP_ILLEGAL");
+    }
+    // Never both: AD-1001 flies at most one of the overlapping T6 pairings.
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from assignments where crew_member_id = ?",
+                Integer.class,
+                crewId("AD-1001")))
+        .isEqualTo(1);
+  }
 }
