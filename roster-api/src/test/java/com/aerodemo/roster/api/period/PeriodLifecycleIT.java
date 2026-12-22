@@ -290,10 +290,11 @@ class PeriodLifecycleIT extends RosterFixtures {
   void publishReplaysWithTheSameIdempotencyKey() throws Exception {
     cancelUnfilledPairings();
     long version = version();
+    String key = UUID.randomUUID().toString();
     MockHttpServletRequestBuilder first =
         as(SCHEDULER, post(path("publish")))
             .header(HttpHeaders.IF_MATCH, "\"" + version + "\"")
-            .header("Idempotency-Key", "publish-2027-01");
+            .header("Idempotency-Key", key);
     String original = body(mockMvc.perform(first).andExpect(status().isOk()).andReturn());
     int notifications = jdbc.queryForObject("select count(*) from notifications", Integer.class);
     Set<UUID> before = auditIds();
@@ -304,7 +305,7 @@ class PeriodLifecycleIT extends RosterFixtures {
                 .perform(
                     as(SCHEDULER, post(path("publish")))
                         .header(HttpHeaders.IF_MATCH, "\"" + version + "\"")
-                        .header("Idempotency-Key", "publish-2027-01"))
+                        .header("Idempotency-Key", key))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Idempotent-Replayed", "true"))
                 .andReturn());

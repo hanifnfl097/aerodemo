@@ -1,0 +1,4 @@
+# Reviewed false positives (generic-api-key): a literal Idempotency-Key value in a test,
+# not a secret. The test now uses a random UUID; these fingerprints cover the old commit.
+024e600fd5f1089e9391c8d14d917847775f26dd:roster-api/src/test/java/com/aerodemo/roster/api/period/PeriodLifecycleIT.java:generic-api-key:296
+024e600fd5f1089e9391c8d14d917847775f26dd:roster-api/src/test/java/com/aerodemo/roster/api/period/PeriodLifecycleIT.java:generic-api-key:307
