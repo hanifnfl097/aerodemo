@@ -92,4 +92,23 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      OR-Tools tests skip themselves on Windows JDKs whose msvcp140.dll is older than 14.40
+      (ADR 0002 item 57), so local Windows coverage is not representative. The JaCoCo check only
+      warns here; CI on Linux runs every solver test and enforces the threshold.
+    -->
+    <profile>
+      <id>windows-coverage-warn-only</id>
+      <activation>
+        <os>
+          <family>windows</family>
+        </os>
+      </activation>
+      <properties>
+        <jacoco.haltOnFailure>false</jacoco.haltOnFailure>
+      </properties>
+    </profile>
+  </profiles>
 </project>

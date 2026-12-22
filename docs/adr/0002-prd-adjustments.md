@@ -208,6 +208,7 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
 57. **Pemeriksaan runtime OR-Tools di Windows.** OR-Tools 9.15 crash secara native bila `msvcp140.dll` di direktori JDK lebih tua dari 14.40 (contoh: JDK 21 dengan runtime 14.36). `OrToolsNative` membaca versi berkas itu sebelum memuat pustaka:
     - Worker gagal start dengan pesan jelas, bukan crash JVM.
     - Tes yang memakai OR-Tools dilewati (assumption) di Windows dengan runtime lama. CI di Linux menjalankan semuanya. Diputuskan pemilik proyek pada 2026-12-22.
+    - Karena itu cakupan `roster-solver` di Windows tidak representatif. Profil Maven `windows-coverage-warn-only` (aktif otomatis di Windows, hanya di modul itu) membuat pemeriksaan JaCoCo cukup memberi peringatan. Di Linux dan CI ambang 70 persen tetap ditegakkan.
 58. **`POST /solver-runs/{id}/accept`:**
     - **Respons** `{ created: [ { suggestionId, assignmentId } ], rejected: [ { suggestionId, code, violations[] } ], removedAssignmentIds: [] }`.
     - **Kode penolakan:** `SLOT_TAKEN`, `CREW_TAKEN`, `PAIRING_CANCELLED` (pairing dibatalkan sesudah run), `RULE_ERROR`.
