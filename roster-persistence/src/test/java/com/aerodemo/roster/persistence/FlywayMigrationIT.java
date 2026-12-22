@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** PRD 8: migrations V1 to V10 build the schema of PRD 7 and its constraints hold. */
+/** PRD 8: migrations V1 to V11 build the schema of PRD 7 and its constraints hold. */
 @PersistenceIntegrationTest
 class FlywayMigrationIT {
 
@@ -133,6 +133,46 @@ class FlywayMigrationIT {
             jdbc.queryForObject(
                 "select crew_member_id from assignments where id = ?", UUID.class, a1))
         .isEqualTo(crewB);
+  }
+
+  /** V11: one QUEUED or RUNNING solver run per period; finished runs do not count. */
+  @Test
+  void onlyOneActiveSolverRunPerPeriod() {
+    insertUser("scheduler9", "SCHEDULER", null);
+    UUID user =
+        jdbc.queryForObject("select id from users where username = 'scheduler9'", UUID.class);
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    String insert =
+        "insert into solver_runs (roster_period_id, requested_by, status) values (?, ?, ?)";
+    jdbc.update(insert, period, user, "SUCCEEDED");
+    jdbc.update(insert, period, user, "QUEUED");
+
+    assertThatThrownBy(() -> jdbc.update(insert, period, user, "RUNNING"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(UNIQUE_VIOLATION))
+        .hasMessageContaining("ux_solver_runs_active_period");
+  }
+
+  /** V11: an assignment is offered in at most one open swap request. */
+  @Test
+  void onlyOneOpenSwapRequestPerAssignment() {
+    UUID crew = insertCrew("AD-9001", "COCKPIT", "CAPTAIN");
+    UUID target = insertCrew("AD-9002", "COCKPIT", "CAPTAIN");
+    UUID period = insertPeriod("2027-01", "2027-01-01", "2027-01-31");
+    UUID pairing = insertPairing(period, "P-1", "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    UUID assignment =
+        insertAssignment(pairing, crew, 1, "2027-01-15T01:00:00Z", "2027-01-15T05:00:00Z");
+    String insert =
+        """
+        insert into swap_requests (requester_assignment_id, target_crew_member_id, status,
+                                   expires_at)
+        values (?, ?, ?, timestamptz '2027-01-13T01:00:00Z')
+        """;
+    jdbc.update(insert, assignment, target, "REJECTED");
+    jdbc.update(insert, assignment, target, "PENDING_PEER");
+
+    assertThatThrownBy(() -> jdbc.update(insert, assignment, target, "PENDING_SCHEDULER"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(UNIQUE_VIOLATION))
+        .hasMessageContaining("ux_swap_requests_open_assignment");
   }
 
   @Test

@@ -49,6 +49,7 @@ import com.aerodemo.roster.persistence.roster.RosterPairing;
 import com.aerodemo.roster.persistence.roster.RosterPairingRepository;
 import com.aerodemo.roster.persistence.roster.RosterPeriod;
 import com.aerodemo.roster.persistence.roster.RosterPeriodRepository;
+import com.aerodemo.roster.persistence.rules.DutyProperties;
 import com.aerodemo.roster.rules.Duty;
 import com.aerodemo.roster.rules.DutyCalculator;
 import com.aerodemo.roster.rules.FlightTimeLimits;
@@ -105,6 +106,7 @@ public class PairingService {
   private final AuditService audit;
   private final RosterProperties properties;
   private final ViolationViews violationViews;
+  private final DutyProperties dutyProperties;
 
   public PairingService(
       RosterPairingRepository pairings,
@@ -120,7 +122,8 @@ public class PairingService {
       VersionBumper versions,
       AuditService audit,
       RosterProperties properties,
-      ViolationViews violationViews) {
+      ViolationViews violationViews,
+      DutyProperties dutyProperties) {
     this.pairings = pairings;
     this.periods = periods;
     this.flights = flights;
@@ -135,6 +138,7 @@ public class PairingService {
     this.audit = audit;
     this.properties = properties;
     this.violationViews = violationViews;
+    this.dutyProperties = dutyProperties;
   }
 
   // ---- reads ----
@@ -741,7 +745,7 @@ public class PairingService {
   }
 
   private List<DutyView> duties(Pairing pairing, RoleGroup group) {
-    return DutyCalculator.duties(pairing, group, properties.duty().offsets(), null).stream()
+    return DutyCalculator.duties(pairing, group, dutyProperties.offsets(), null).stream()
         .map(PairingService::dutyView)
         .toList();
   }

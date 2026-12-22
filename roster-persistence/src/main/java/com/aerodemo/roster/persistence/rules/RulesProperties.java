@@ -1,4 +1,4 @@
-package com.aerodemo.roster.api.validation;
+package com.aerodemo.roster.persistence.rules;
 
 import com.aerodemo.roster.rules.CredentialType;
 import com.aerodemo.roster.rules.DutyOffsets;

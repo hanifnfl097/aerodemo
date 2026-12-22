@@ -72,6 +72,21 @@ public class Assignment extends VersionedEntity {
     this.crewMemberId = crewMemberId;
   }
 
+  /** An approved swap hands the assignment to another crew member (PRD 13.9: source SWAP). */
+  public void swapTo(UUID crewMemberId) {
+    this.crewMemberId = crewMemberId;
+    this.source = AssignmentSource.SWAP;
+    this.solverRunId = null;
+  }
+
+  /** Marks an assignment created from an accepted solver suggestion (PRD 13.10). */
+  public void markFromSolver(UUID solverRunId) {
+    if (source != AssignmentSource.SOLVER) {
+      throw new IllegalStateException("Only a SOLVER assignment links to a solver run");
+    }
+    this.solverRunId = solverRunId;
+  }
+
   /** Keeps the copy in step with the pairing after its legs or flights change. */
   public void copySpan(Instant spanStart, Instant spanEnd) {
     this.spanStart = spanStart;
