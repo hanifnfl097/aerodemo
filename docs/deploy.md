@@ -79,6 +79,16 @@ docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile https 
 
 Caddy gets a Let's Encrypt certificate for `ROSTER_PUBLIC_HOST` and redirects HTTP to HTTPS. The images are built for `linux/amd64` and `linux/arm64`, so ARM hosts such as Oracle Cloud's Always Free Ampere instances work.
 
+For an on-demand demo from a laptop, without a server, domain or open ports, use the Cloudflare quick tunnel instead:
+
+```sh
+docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile tunnel up -d
+docker compose -f docker/compose.demo.yaml --env-file .env.demo logs tunnel   # shows https://<words>.trycloudflare.com
+docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile tunnel stop    # when done
+```
+
+The address changes on every start, and quick tunnels come with no uptime guarantee. That makes this a demo for a session or an interview, not a permanent link for the README. The nightly reset workflow cannot reach it. Reset by hand instead with `POST /api/v1/admin/demo-data/reset` as `admin`, or with the `ops` request in Swagger UI.
+
 To use a managed database, remove the `postgres` service and its `depends_on` entries, then point `ROSTER_DB_URL` at it.
 
 On first start the API runs the Flyway migrations, then seeds the demo data (`roster.demo.seed-on-startup`, only when the database holds no crew).
