@@ -14,6 +14,9 @@ import com.aerodemo.roster.solver.model.RosterSolver;
 import com.aerodemo.roster.solver.model.SolveParams;
 import com.aerodemo.roster.solver.model.SolveResult;
 import com.aerodemo.roster.solver.model.SolverInput;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.util.HashSet;
@@ -55,6 +58,7 @@ public class SolverWorker {
   private final TransactionTemplate transactions;
   private final JsonMapper json;
   private final Clock clock;
+  private final MeterRegistry meters;
   private final String workerId;
   private final ScheduledExecutorService heartbeats =
       Executors.newSingleThreadScheduledExecutor(
@@ -72,7 +76,8 @@ public class SolverWorker {
       AuditEventStore audit,
       TransactionTemplate transactions,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      MeterRegistry meters) {
     this.store = store;
     this.loader = loader;
     this.settings = settings;
@@ -81,6 +86,7 @@ public class SolverWorker {
     this.transactions = transactions;
     this.json = json;
     this.clock = clock;
+    this.meters = meters;
     String id =
         properties.workerId() == null || properties.workerId().isBlank()
             ? ProcessHandle.current().pid() + "@" + hostName()
@@ -118,6 +124,7 @@ public class SolverWorker {
 
   private void process(Run run) {
     log.info("Solver run {} started on {}", run.id(), workerId);
+    long started = System.nanoTime();
     SolveResult result;
     try {
       SolverRunParams params = json.readValue(run.params(), SolverRunParams.class);
@@ -140,11 +147,13 @@ public class SolverWorker {
           SolverRunStatus.FAILED,
           null,
           e.getClass().getSimpleName() + ": " + e.getMessage(),
-          List.of());
+          List.of(),
+          started);
       return;
     }
     if (result.outcome() == SolveResult.Outcome.STOPPED) {
       log.info("Solver run {} stopped after cancellation", run.id());
+      recordRun(SolverRunStatus.CANCELLED, started);
       return;
     }
     List<NewSuggestion> suggestions =
@@ -156,7 +165,22 @@ public class SolverWorker {
         SolverRunStatus.valueOf(result.outcome().name()),
         json.writeValueAsString(result.stats()),
         result.errorMessage(),
-        suggestions);
+        suggestions,
+        started);
+  }
+
+  /** PRD 21.1: {@code roster.solver.run.duration} and {@code roster.solver.runs} by status. */
+  private void recordRun(SolverRunStatus status, long startedNanos) {
+    Timer.builder("roster.solver.run.duration")
+        .description("Wall time of one solver run in the worker")
+        .tag("status", status.name())
+        .register(meters)
+        .record(System.nanoTime() - startedNanos, TimeUnit.NANOSECONDS);
+    Counter.builder("roster.solver.runs")
+        .description("Solver runs finished by this worker")
+        .tag("status", status.name())
+        .register(meters)
+        .increment();
   }
 
   /** Refreshes the heartbeat and stops the search once the run is no longer RUNNING. */
@@ -176,36 +200,42 @@ public class SolverWorker {
       SolverRunStatus status,
       String statsJson,
       String error,
-      List<NewSuggestion> suggestions) {
+      List<NewSuggestion> suggestions,
+      long startedNanos) {
     // solver_runs.error_message is varchar(500).
     String errorMessage = error == null || error.length() <= 500 ? error : error.substring(0, 500);
-    transactions.executeWithoutResult(
-        tx -> {
-          boolean stored =
-              store.finish(run.id(), status, statsJson, errorMessage, clock.instant(), suggestions);
-          if (!stored) {
-            log.info("Solver run {} was no longer RUNNING; result discarded", run.id());
-            return;
-          }
-          Map<String, Object> after = new LinkedHashMap<>();
-          after.put("status", status.name());
-          after.put("suggestions", suggestions.size());
-          if (errorMessage != null) {
-            after.put("errorMessage", errorMessage);
-          }
-          audit.insert(
-              new NewAuditEvent(
-                  clock.instant(),
-                  null,
-                  SYSTEM_ACTOR,
-                  "SOLVER_RUN_COMPLETED",
-                  "SOLVER_RUN",
-                  run.id(),
-                  run.rosterPeriodId(),
-                  null,
-                  json.writeValueAsString(after),
-                  null));
-        });
+    Boolean kept =
+        transactions.execute(
+            tx -> {
+              boolean stored =
+                  store.finish(
+                      run.id(), status, statsJson, errorMessage, clock.instant(), suggestions);
+              if (!stored) {
+                log.info("Solver run {} was no longer RUNNING; result discarded", run.id());
+                return false;
+              }
+              Map<String, Object> after = new LinkedHashMap<>();
+              after.put("status", status.name());
+              after.put("suggestions", suggestions.size());
+              if (errorMessage != null) {
+                after.put("errorMessage", errorMessage);
+              }
+              audit.insert(
+                  new NewAuditEvent(
+                      clock.instant(),
+                      null,
+                      SYSTEM_ACTOR,
+                      "SOLVER_RUN_COMPLETED",
+                      "SOLVER_RUN",
+                      run.id(),
+                      run.rosterPeriodId(),
+                      null,
+                      json.writeValueAsString(after),
+                      null));
+              return true;
+            });
+    // A discarded result means the run was cancelled while it ran.
+    recordRun(Boolean.TRUE.equals(kept) ? status : SolverRunStatus.CANCELLED, startedNanos);
     log.info(
         "Solver run {} finished as {} with {} suggestions", run.id(), status, suggestions.size());
   }

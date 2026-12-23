@@ -75,7 +75,8 @@ class SolverWorkerIT {
     // Scenario T7 of PRD 19 is the seed pairing P2701-T7-1.
     assertThat(stats.get("unfillablePairings").findValuesAsString("code"))
         .as("stats %s", run.stats())
-        .contains("P2701-T7-1");
+        .containsExactly("P2701-T7-1");
+    // That every other seat can be filled is SeedSolverIT's job, with a realistic run.
 
     List<Suggestion> suggestions = store.suggestions(runId);
     assertThat(suggestions).hasSize(stats.get("suggestions").asInt());

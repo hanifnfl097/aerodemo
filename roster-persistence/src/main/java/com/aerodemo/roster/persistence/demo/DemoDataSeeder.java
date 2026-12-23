@@ -49,9 +49,11 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -158,6 +160,7 @@ public class DemoDataSeeder {
   private final RuleSettings rules;
   private final PasswordHasher passwordHasher;
   private final DemoDataProperties properties;
+  private final JdbcTemplate jdbc;
 
   public DemoDataSeeder(
       AirportRepository airports,
@@ -174,7 +177,8 @@ public class DemoDataSeeder {
       RuleInputLoader ruleInputs,
       RuleSettings rules,
       PasswordHasher passwordHasher,
-      DemoDataProperties properties) {
+      DemoDataProperties properties,
+      JdbcTemplate jdbc) {
     this.airports = airports;
     this.aircraftTypes = aircraftTypes;
     this.crewMembers = crewMembers;
@@ -190,6 +194,7 @@ public class DemoDataSeeder {
     this.rules = rules;
     this.passwordHasher = passwordHasher;
     this.properties = properties;
+    this.jdbc = jdbc;
   }
 
   /** Seeds only when no crew exists yet. Returns true when data was written. */
@@ -201,6 +206,31 @@ public class DemoDataSeeder {
     }
     seed();
     return true;
+  }
+
+  /**
+   * PRD 13.12 demo reset: empties every application table, then seeds again, in one transaction.
+   * TRUNCATE takes exclusive locks, so concurrent requests wait for the reset or see the old data;
+   * every session ends, because the accounts are created anew.
+   */
+  @Transactional
+  public void reset() {
+    List<String> tables =
+        jdbc.queryForList(
+            """
+            select tablename from pg_tables
+            where schemaname = current_schema() and tablename <> 'flyway_schema_history'
+            order by tablename
+            """,
+            String.class);
+    if (!tables.isEmpty()) {
+      jdbc.execute(
+          "TRUNCATE TABLE "
+              + tables.stream().map(t -> '"' + t + '"').collect(Collectors.joining(", "))
+              + " CASCADE");
+    }
+    seed();
+    log.info("Demo data reset: {} tables emptied and seeded again", tables.size());
   }
 
   /** Writes the full data set into an empty database, checked with the configured rules. */
@@ -224,13 +254,25 @@ public class DemoDataSeeder {
 
     Map<String, Airport> airportByIata = seedAirports();
     AircraftType a320 = seedAircraftType();
-    List<CrewMember> crew = seedCrew(random, airportByIata.get(BASE_IATA));
-    seedQualifications(crew, a320);
-    seedCredentials(random, crew);
-    seedAbsences(random, crew);
+    Set<String> usedNames = new LinkedHashSet<>();
+    List<CrewMember> core = seedCrew(random, airportByIata.get(BASE_IATA), usedNames);
+    seedQualifications(core, a320);
+    seedCredentials(random, core);
+    seedAbsences(random, core);
+
+    // Reserve crew draw from their own stream so the core data above and the roster below keep
+    // exactly the values of PRD 19's generator.
+    Random reserveRandom = new Random(RESERVE_RANDOM_SEED);
+    List<CrewMember> reserve =
+        seedReserveCrew(reserveRandom, airportByIata.get(BASE_IATA), usedNames);
+    seedQualifications(reserve, a320);
+    seedCredentials(reserveRandom, reserve);
+
+    List<CrewMember> crew = new ArrayList<>(core);
+    crew.addAll(reserve);
     seedUsers(crew, password);
     Map<String, RosterPairing> pairingByCode = seedRoster(random, airportByIata, a320);
-    int assignmentCount = seedAssignments(pairingByCode, crew, settings);
+    int assignmentCount = seedAssignments(pairingByCode, core, settings);
 
     log.info(
         "Demo data seeded: {} airports, {} crew, {} accounts, {} pairings, {} assignments",
@@ -435,25 +477,36 @@ public class DemoDataSeeder {
     return aircraftTypes.save(a320);
   }
 
-  private List<CrewMember> seedCrew(Random random, Airport base) {
-    Set<String> usedNames = new LinkedHashSet<>();
+  private List<CrewMember> seedCrew(Random random, Airport base, Set<String> usedNames) {
     List<CrewMember> result = new ArrayList<>();
-    for (int i = 1; i <= CREW_MEMBERS; i++) {
-      String employeeNo = "AD-" + (1000 + i);
-      String fullName;
-      do {
-        fullName =
-            FIRST_NAMES.get(random.nextInt(FIRST_NAMES.size()))
-                + " "
-                + LAST_NAMES.get(random.nextInt(LAST_NAMES.size()));
-      } while (!usedNames.add(fullName));
-      LocalDate hiredOn = randomDate(random, LocalDate.of(2012, 1, 1), LocalDate.of(2024, 12, 31));
-      result.add(
-          crewMembers.save(
-              new CrewMember(
-                  employeeNo, fullName, positionOf(i), base.getId(), CrewStatus.ACTIVE, hiredOn)));
+    for (int i = 1; i <= CORE_CREW; i++) {
+      result.add(saveCrew(random, base, usedNames, i, positionOf(i)));
     }
     return result;
+  }
+
+  /** AD-1031 onwards, one per entry of {@link DemoDataConstants#RESERVE_POSITIONS}. */
+  private List<CrewMember> seedReserveCrew(Random random, Airport base, Set<String> usedNames) {
+    List<CrewMember> result = new ArrayList<>();
+    for (int i = 0; i < RESERVE_POSITIONS.size(); i++) {
+      result.add(saveCrew(random, base, usedNames, CORE_CREW + 1 + i, RESERVE_POSITIONS.get(i)));
+    }
+    return result;
+  }
+
+  private CrewMember saveCrew(
+      Random random, Airport base, Set<String> usedNames, int index, Position position) {
+    String employeeNo = "AD-" + (1000 + index);
+    String fullName;
+    do {
+      fullName =
+          FIRST_NAMES.get(random.nextInt(FIRST_NAMES.size()))
+              + " "
+              + LAST_NAMES.get(random.nextInt(LAST_NAMES.size()));
+    } while (!usedNames.add(fullName));
+    LocalDate hiredOn = randomDate(random, LocalDate.of(2012, 1, 1), LocalDate.of(2024, 12, 31));
+    return crewMembers.save(
+        new CrewMember(employeeNo, fullName, position, base.getId(), CrewStatus.ACTIVE, hiredOn));
   }
 
   /** AD-1001..1006 captain, 1007..1012 first officer, 1013..1016 purser, the rest cabin crew. */

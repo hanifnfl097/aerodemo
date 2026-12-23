@@ -13,7 +13,7 @@ Content-Type: application/json
 
 {
   "baseAirportId": "{{baseAirportId}}",
-  "employeeNo": "AD-1031",
+  "employeeNo": "AD-1100",
   "fullName": "Nama Fiktif",
   "hiredOn": "2026-11-01",
   "position": "FLIGHT_ATTENDANT",
@@ -33,7 +33,7 @@ Content-Type: application/json
 
 {
   "baseAirportId": "{{baseAirportId}}",
-  "employeeNo": "AD-1031",
+  "employeeNo": "AD-1100",
   "fullName": "Nama Fiktif",
   "hiredOn": "2026-11-01",
   "position": "FLIGHT_ATTENDANT",

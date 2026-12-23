@@ -14,6 +14,8 @@ roster:
   demo:
     enabled: true
     seed-on-startup: false
+    # POST /admin/demo-data/reset (PRD 13.12): demo profile only; tests exercise it.
+    reset-enabled: true
     password: demo-password-for-tests
   # Tests call the jobs directly (ScheduledJobsIT, SwapExpiryIT).
   jobs:

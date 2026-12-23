@@ -650,7 +650,7 @@
             "description": "Hanya ADMIN. employeeNo unik; posisi harus sesuai kelompok peran (PRD 7.3). 201 dengan ETag.\n\nPeran: ADMIN",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1031\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
+              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1100\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -720,7 +720,7 @@
             "description": "Wajib If-Match. Status INACTIVE tidak menghapus penugasan; validasi memunculkan CREW_INACTIVE untuk kru itu.\n\nPeran: ADMIN",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1031\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
+              "raw": "{\n  \"baseAirportId\": \"{{baseAirportId}}\",\n  \"employeeNo\": \"AD-1100\",\n  \"fullName\": \"Nama Fiktif\",\n  \"hiredOn\": \"2026-11-01\",\n  \"position\": \"FLIGHT_ATTENDANT\",\n  \"roleGroup\": \"CABIN\",\n  \"status\": \"ACTIVE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1930,6 +1930,26 @@
             },
             "description": "Pairing, duty, leg, dan absensi dari periode yang sudah terbit (PUBLISHED atau ARCHIVED). Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 92 hari. NOT_FOUND bila akun tidak terhubung ke kru.\n\nPeran: CREW"
           }
+        },
+        {
+          "name": "Ekspor jadwal kru sebagai berkas iCal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/schedule.ics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "schedule.ics"
+              ]
+            },
+            "description": "Berkas kalender RFC 5545 (text/calendar) dari periode yang sudah terbit: satu VEVENT per duty (report sampai release, UTC) dan satu VEVENT sepanjang hari per absensi. UID stabil antar ekspor, jadi aplikasi kalender memperbarui, bukan menggandakan. Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 366 hari. NOT_FOUND bila akun tidak terhubung ke kru.\n\nPeran: CREW"
+          }
         }
       ]
     },
@@ -2675,6 +2695,65 @@
               ]
             },
             "description": "Aman diulang. Notifikasi milik pengguna lain dijawab NOT_FOUND.\n\nPeran: ADMIN, SCHEDULER, CREW"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reports",
+      "description": "Laporan beban kerja",
+      "item": [
+        {
+          "name": "Laporan beban kerja per kru",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/workload?periodId={{periodId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "workload"
+              ],
+              "query": [
+                {
+                  "key": "periodId",
+                  "value": "{{periodId}}"
+                }
+              ]
+            },
+            "description": "Per kru aktif pada periode periodId (status apa pun): flightMinutes (blok leg), dutyDays (tanggal kalender yang tersentuh duty), fdpMinutes, layoverNights (malam di luar base di dalam pairing), dan daysOff (hari periode tanpa duty dan tanpa absensi). Per posisi: min, max, mean, dan stdDev (populasi) dari flightMinutes. Duty dihitung dengan kalkulator rule engine.\n\nPeran: ADMIN, SCHEDULER"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ops",
+      "description": "Operasional demo (ADMIN)",
+      "item": [
+        {
+          "name": "Reset data demo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/demo-data/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "demo-data",
+                "reset"
+              ]
+            },
+            "description": "Hanya aktif pada profil demo (selain itu 404): mengosongkan semua data lalu memuat ulang seed bagian 19 dalam satu transaksi. Semua sesi berakhir karena akun dibuat ulang; login lagi dengan kata sandi demo.\n\nPeran: ADMIN"
           }
         }
       ]

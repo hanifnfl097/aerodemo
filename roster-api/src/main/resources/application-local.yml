@@ -16,4 +16,6 @@ roster:
   demo:
     enabled: true
     seed-on-startup: true
+    # POST /admin/demo-data/reset (PRD 13.12): demo profile only; tests exercise it.
+    reset-enabled: false
     password: ${ROSTER_DEMO_PASSWORD:replace-me}

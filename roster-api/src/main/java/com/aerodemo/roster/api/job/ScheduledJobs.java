@@ -1,5 +1,6 @@
 package com.aerodemo.roster.api.job;
 
+import com.aerodemo.roster.api.crew.CredentialReminderService;
 import com.aerodemo.roster.api.swap.SwapService;
 import com.aerodemo.roster.persistence.idempotency.IdempotencyStore;
 import com.aerodemo.roster.persistence.user.RefreshTokenRepository;
@@ -11,8 +12,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The API's jobs of PRD 18.3. Each public method is one run: the schedule calls it, and tests call
- * it directly. {@code credential-reminders} follows in M6; {@code stale-solver-recovery} runs in
- * the solver worker.
+ * it directly. {@code stale-solver-recovery} runs in the solver worker.
  */
 @Component
 public class ScheduledJobs {
@@ -20,11 +20,13 @@ public class ScheduledJobs {
   public static final String SWAP_EXPIRY = "swap-expiry";
   public static final String IDEMPOTENCY_CLEANUP = "idempotency-cleanup";
   public static final String REFRESH_TOKEN_CLEANUP = "refresh-token-cleanup";
+  public static final String CREDENTIAL_REMINDERS = "credential-reminders";
 
   private final ScheduledJobRunner runner;
   private final SwapService swaps;
   private final IdempotencyStore idempotencyKeys;
   private final RefreshTokenRepository refreshTokens;
+  private final CredentialReminderService credentialReminders;
   private final JobProperties properties;
   private final Clock clock;
 
@@ -33,12 +35,14 @@ public class ScheduledJobs {
       SwapService swaps,
       IdempotencyStore idempotencyKeys,
       RefreshTokenRepository refreshTokens,
+      CredentialReminderService credentialReminders,
       JobProperties properties,
       Clock clock) {
     this.runner = runner;
     this.swaps = swaps;
     this.idempotencyKeys = idempotencyKeys;
     this.refreshTokens = refreshTokens;
+    this.credentialReminders = credentialReminders;
     this.properties = properties;
     this.clock = clock;
   }
@@ -65,5 +69,13 @@ public class ScheduledJobs {
           refreshTokens.unlinkReplacementsOfStale(before);
           return refreshTokens.deleteStale(before);
         });
+  }
+
+  /** Daily 02:00: CREDENTIAL_EXPIRING for credentials ending within 30, 14 or 7 days, or ended. */
+  @Scheduled(cron = "${roster.jobs.credential-reminders-cron}", zone = "${roster.calendar-zone}")
+  public Optional<Integer> sendCredentialReminders() {
+    return runner.run(
+        CREDENTIAL_REMINDERS,
+        () -> credentialReminders.sendDue(properties.credentialReminderThresholds()));
   }
 }

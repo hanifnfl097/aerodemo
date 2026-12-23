@@ -35,7 +35,7 @@ public final class CrewDtos {
    * FIRST_OFFICER are COCKPIT, PURSER and FLIGHT_ATTENDANT are CABIN).
    */
   public record CrewMemberRequest(
-      @Schema(example = "AD-1031") @NotBlank @Size(max = 12) String employeeNo,
+      @Schema(example = "AD-1100") @NotBlank @Size(max = 12) String employeeNo,
       @Schema(example = "Nama Fiktif") @NotBlank @Size(max = 120) String fullName,
       @Schema(example = "CABIN") @NotNull RoleGroup roleGroup,
       @Schema(example = "FLIGHT_ATTENDANT") @NotNull Position position,

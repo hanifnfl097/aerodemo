@@ -28,6 +28,9 @@ Semua versi diambil dari `maven-metadata.xml` di Maven Central pada 2026-12-20. 
 | springdoc-openapi | 3.3.0 | Dicatat sekarang, dipakai sejak M1 |
 | ortools-java | 9.15.6755 | Dicatat sekarang, dipakai di M5 |
 | jetCheck (pengganti jqwik) | 0.3.0, scope test | Parent POM; dipakai sejak M3. Lihat "Tes properti" |
+| ical4j | 4.5.1, tanpa `org.codehaus.groovy:groovy` | Parent POM; dipakai sejak M6 (F10). Groovy hanya untuk builder DSL ical4j yang tidak dipakai, jadi dikecualikan agar tidak masuk image |
+| micrometer-registry-prometheus | dari BOM Boot | Sejak M6, untuk `/actuator/prometheus` (PRD 21.1) |
+| PIT (`pitest-maven` / `pitest-junit5-plugin`) | 1.31.1 / 1.2.3 | Profil `-Ppit` di `roster-rules`, sejak M6; alat build saja, tidak masuk `verify` |
 | Plugin Maven | compiler 3.16.0, resources 3.5.0, jar 3.5.1, clean 3.5.0, install 3.2.0, Surefire/Failsafe 3.6.1, Enforcer 3.6.3 | Sama dengan versi yang dikelola Boot 4.2.1 |
 | JaCoCo | 0.8.16 | Parent POM |
 | Spotless / google-java-format | 3.12.0 / **1.36.1** | Parent POM |

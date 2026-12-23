@@ -24,6 +24,13 @@ public interface RuleValidationPort {
       Collection<UUID> removedAssignmentIds,
       Collection<UUID> crewScope);
 
+  /**
+   * Same as {@link #validate} for the state after a swap (PRD 13.9); kept apart so the swap check
+   * has its own {@code roster.validation.duration} scope (PRD 21.1).
+   */
+  List<Violation> validateSwap(
+      UUID periodId, List<ProposedAssignment> proposed, Collection<UUID> crewScope);
+
   /** Every violation of the period with an empty crew scope (PRD 13.3 violations). */
   List<Violation> validatePeriod(UUID periodId);
 

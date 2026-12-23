@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aerodemo.roster.api.support.RosterFixtures;
+import com.aerodemo.roster.persistence.demo.DemoDataConstants;
+import com.aerodemo.roster.rules.Position;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -380,7 +382,15 @@ class PairingIT extends RosterFixtures {
                 SCHEDULER,
                 get("/api/v1/pairings/" + pairing + "/candidates?position=FIRST_OFFICER")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(6))
+        // PRD 19's six first officers plus the reserve ones (ADR 0002).
+        .andExpect(
+            jsonPath("$.length()")
+                .value(
+                    6
+                        + (int)
+                            DemoDataConstants.RESERVE_POSITIONS.stream()
+                                .filter(p -> p == Position.FIRST_OFFICER)
+                                .count()))
         .andExpect(jsonPath("$[0].employeeNo").value("AD-1007"))
         .andExpect(jsonPath("$[0].eligible").value(true))
         .andExpect(jsonPath("$[0].errorCount").value(0));

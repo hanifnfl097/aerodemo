@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.common.error;
 
+import com.aerodemo.roster.api.common.metrics.RosterMetrics;
+import com.aerodemo.roster.api.common.metrics.RosterMetrics.ConflictType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -56,14 +58,20 @@ public class GlobalExceptionHandler {
   /** Constraint attributes that may appear in messages, e.g. "{max}". */
   private static final Set<String> MESSAGE_ATTRIBUTES = Set.of("min", "max", "value", "regexp");
 
+  /** PostgreSQL exclusion_violation: overlapping assignment or absence spans. */
+  private static final String EXCLUSION_VIOLATION = "23P01";
+
   private final ApiErrors errors;
   private final ApiMessages messages;
   private final ViolationViews violations;
+  private final RosterMetrics metrics;
 
-  public GlobalExceptionHandler(ApiErrors errors, ApiMessages messages, ViolationViews violations) {
+  public GlobalExceptionHandler(
+      ApiErrors errors, ApiMessages messages, ViolationViews violations, RosterMetrics metrics) {
     this.errors = errors;
     this.messages = messages;
     this.violations = violations;
+    this.metrics = metrics;
   }
 
   @ExceptionHandler(ApiException.class)
@@ -210,7 +218,10 @@ public class GlobalExceptionHandler {
       DataIntegrityViolationException e, HttpServletRequest request) {
     String state = sqlState(e);
     if (state != null && DUPLICATE_SQL_STATES.contains(state)) {
-      return respond(errors.build(ErrorCode.DUPLICATE_RESOURCE, request));
+      ApiError body = errors.build(ErrorCode.DUPLICATE_RESOURCE, request);
+      metrics.conflict(
+          EXCLUSION_VIOLATION.equals(state) ? ConflictType.OVERLAP : ConflictType.DUPLICATE);
+      return ResponseEntity.status(body.status()).body(body);
     }
     return unexpected(e, request);
   }
@@ -244,7 +255,13 @@ public class GlobalExceptionHandler {
     return respond(errors.build(ErrorCode.VALIDATION_FAILED, request, sorted, null));
   }
 
-  private static ResponseEntity<ApiError> respond(ApiError body) {
+  /** The response, counting version conflicts and duplicates in {@code roster.api.conflicts}. */
+  private ResponseEntity<ApiError> respond(ApiError body) {
+    if (ErrorCode.VERSION_CONFLICT.name().equals(body.code())) {
+      metrics.conflict(ConflictType.VERSION);
+    } else if (ErrorCode.DUPLICATE_RESOURCE.name().equals(body.code())) {
+      metrics.conflict(ConflictType.DUPLICATE);
+    }
     return ResponseEntity.status(body.status()).body(body);
   }
 

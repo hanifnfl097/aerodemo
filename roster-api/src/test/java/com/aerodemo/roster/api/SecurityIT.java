@@ -203,6 +203,16 @@ class SecurityIT extends AbstractApiIT {
         Arguments.of(SCHEDULER, "GET", "/api/v1/me/schedule"),
         Arguments.of(ADMIN, "GET", "/api/v1/me/limits"),
         Arguments.of(SCHEDULER, "GET", "/api/v1/me/limits"),
+        Arguments.of(ADMIN, "GET", "/api/v1/me/schedule.ics"),
+        Arguments.of(SCHEDULER, "GET", "/api/v1/me/schedule.ics"),
+        // Laporan beban kerja: ADMIN and SCHEDULER
+        Arguments.of(CREW, "GET", "/api/v1/reports/workload?periodId=" + any),
+        // Reset demo: ADMIN only
+        Arguments.of(SCHEDULER, "POST", "/api/v1/admin/demo-data/reset"),
+        Arguments.of(CREW, "POST", "/api/v1/admin/demo-data/reset"),
+        // Metrik: ADMIN only
+        Arguments.of(SCHEDULER, "GET", "/actuator/prometheus"),
+        Arguments.of(CREW, "GET", "/actuator/prometheus"),
         // Baca audit: ADMIN and SCHEDULER
         Arguments.of(CREW, "GET", "/api/v1/audit-events"),
         Arguments.of(CREW, "GET", "/api/v1/audit-events/" + any),

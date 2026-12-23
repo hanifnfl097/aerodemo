@@ -1,0 +1,44 @@
+name: demo-reset
+
+# PRD 22.4: put the public demo back to the seed every night at 02:30 WIB (19:30 UTC).
+# Needs repository secrets DEMO_BASE_URL (e.g. https://demo.example.com, no trailing slash) and
+# DEMO_ADMIN_PASSWORD (the public demo password); without them the job is skipped.
+on:
+  schedule:
+    - cron: "30 19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reset:
+    name: Reset demo data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: ${{ secrets.DEMO_BASE_URL }}
+      ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$ADMIN_PASSWORD" ]; then
+            echo "Demo secrets are not set; nothing to reset."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in and reset
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          login=$(jq -n --arg p "$ADMIN_PASSWORD" '{username: "admin", password: $p}')
+          token=$(curl -fsS -X POST "$BASE_URL/api/v1/auth/login" \
+            -H 'Content-Type: application/json' -d "$login" | jq -r '.accessToken')
+          echo "::add-mask::$token"
+          curl -fsS -X POST "$BASE_URL/api/v1/admin/demo-data/reset" \
+            -H "Authorization: Bearer $token" \
+            -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
+            -o /dev/null -w 'reset: HTTP %{http_code}\n'
+          curl -fsS "$BASE_URL/actuator/health" -o /dev/null -w 'health: HTTP %{http_code}\n'

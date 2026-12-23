@@ -129,7 +129,7 @@ class M1WriteAuditIT extends AbstractApiIT {
   @Test
   void crewMembers() throws Exception {
     Map<String, Object> body = new HashMap<>();
-    body.put("employeeNo", "AD-1031");
+    body.put("employeeNo", "AD-1100");
     body.put("fullName", "Nama Fiktif");
     body.put("roleGroup", "CABIN");
     body.put("position", "FLIGHT_ATTENDANT");

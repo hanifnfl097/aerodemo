@@ -6,6 +6,7 @@ import com.aerodemo.roster.api.auth.CurrentUser;
 import com.aerodemo.roster.api.common.error.ApiException;
 import com.aerodemo.roster.api.common.error.ErrorCode;
 import com.aerodemo.roster.api.common.error.ViolationViews;
+import com.aerodemo.roster.api.common.metrics.RosterMetrics;
 import com.aerodemo.roster.api.idempotency.IdempotencyService;
 import com.aerodemo.roster.api.idempotency.IdempotencyService.Outcome;
 import com.aerodemo.roster.api.period.RosterLocks;
@@ -75,6 +76,7 @@ public class SolverRunService {
   private final AuditService audit;
   private final JsonMapper json;
   private final Clock clock;
+  private final RosterMetrics metrics;
 
   public SolverRunService(
       SolverRunStore runs,
@@ -87,7 +89,8 @@ public class SolverRunService {
       IdempotencyService idempotency,
       AuditService audit,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      RosterMetrics metrics) {
     this.runs = runs;
     this.periods = periods;
     this.pairings = pairings;
@@ -99,6 +102,7 @@ public class SolverRunService {
     this.audit = audit;
     this.json = json;
     this.clock = clock;
+    this.metrics = metrics;
   }
 
   /** Queues a run, once per Idempotency-Key (PRD 15.3). */
@@ -292,6 +296,7 @@ public class SolverRunService {
             .map(r -> Map.of("suggestionId", r.suggestionId(), "code", r.code().name()))
             .toList());
     audit.record(AuditAction.SOLVER_RUN_ACCEPTED, id, period.getId(), null, after);
+    metrics.assignmentsCreated(AssignmentSource.SOLVER.name(), created.size());
     return new AcceptResponse(created, rejected, removedIds);
   }
 

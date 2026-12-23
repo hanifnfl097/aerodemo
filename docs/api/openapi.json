@@ -51,10 +51,135 @@
     "description" : "Notifikasi milik pengguna",
     "name" : "notifications"
   }, {
+    "description" : "Laporan beban kerja",
+    "name" : "reports"
+  }, {
+    "description" : "Operasional demo (ADMIN)",
+    "name" : "ops"
+  }, {
     "description" : "Jejak audit (hanya baca)",
     "name" : "audit"
   } ],
   "paths" : {
+    "/api/v1/admin/demo-data/reset" : {
+      "post" : {
+        "description" : "Hanya aktif pada profil demo (selain itu 404): mengosongkan semua data lalu memuat ulang seed bagian 19 dalam satu transaksi. Semua sesi berakhir karena akun dibuat ulang; login lagi dengan kata sandi demo.",
+        "operationId" : "reset",
+        "responses" : {
+          "204" : {
+            "description" : "Data demo dimuat ulang"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Reset data demo",
+        "tags" : [ "ops" ],
+        "x-roles" : [ "ADMIN" ]
+      }
+    },
     "/api/v1/aircraft-types" : {
       "get" : {
         "description" : "Urutan: code, name.",
@@ -8990,6 +9115,186 @@
         "x-roles" : [ "CREW" ]
       }
     },
+    "/api/v1/me/schedule.ics" : {
+      "get" : {
+        "description" : "Berkas kalender RFC 5545 (text/calendar) dari periode yang sudah terbit: satu VEVENT per duty (report sampai release, UTC) dan satu VEVENT sepanjang hari per absensi. UID stabil antar ekspor, jadi aplikasi kalender memperbarui, bukan menggandakan. Query from dan to berupa tanggal (default bulan berjalan dalam calendar-zone), rentang paling panjang 366 hari. NOT_FOUND bila akun tidak terhubung ke kru.",
+        "operationId" : "myScheduleIcs",
+        "parameters" : [ {
+          "example" : "2027-01-01",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "example" : "2027-01-31",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/calendar" : {
+                "schema" : {
+                  "type" : "string",
+                  "example" : "BEGIN:VCALENDAR\nPRODID:-//AeroDemo Airways//Crew Roster//ID\nVERSION:2.0\nCALSCALE:GREGORIAN\nMETHOD:PUBLISH\nX-WR-CALNAME:Jadwal AeroDemo\nX-WR-TIMEZONE:Asia/Jakarta\nBEGIN:VEVENT\nUID:3f6c1d2e-8a51-4c1b-9e57-0d4f5b7a9c21-d1@aerodemo.example\nDTSTAMP:20270102T030000Z\nDTSTART:20270104T230000Z\nDTEND:20270105T064500Z\nSUMMARY:P2701-T1-2 CPT: CGK-KNO-CGK\nLOCATION:CGK\nDESCRIPTION:AD101 CGK 05 Jan 07:00 WIB - KNO 05 Jan 09:45 WIB\\nAD102 KNO 05 Jan 10:30 WI\n B - CGK 05 Jan 13:15 WIB\nEND:VEVENT\nEND:VCALENDAR"
+                }
+              }
+            },
+            "description" : "Berkas jadwal-<employeeNo>-<from>-<to>.ics"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Ekspor jadwal kru sebagai berkas iCal",
+        "tags" : [ "schedule" ],
+        "x-roles" : [ "CREW" ]
+      }
+    },
     "/api/v1/notifications" : {
       "get" : {
         "description" : "Terbaru dulu. unread=true hanya yang belum dibaca. Tidak mendukung sort.",
@@ -10535,6 +10840,176 @@
         },
         "summary" : "Mengganti seluruh leg pairing",
         "tags" : [ "pairings" ],
+        "x-roles" : [ "ADMIN", "SCHEDULER" ]
+      }
+    },
+    "/api/v1/reports/workload" : {
+      "get" : {
+        "description" : "Per kru aktif pada periode periodId (status apa pun): flightMinutes (blok leg), dutyDays (tanggal kalender yang tersentuh duty), fdpMinutes, layoverNights (malam di luar base di dalam pairing), dan daysOff (hari periode tanpa duty dan tanpa absensi). Per posisi: min, max, mean, dan stdDev (populasi) dari flightMinutes. Duty dihitung dengan kalkulator rule engine.",
+        "operationId" : "workload",
+        "parameters" : [ {
+          "description" : "Periode roster",
+          "in" : "query",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkloadReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Laporan beban kerja per kru",
+        "tags" : [ "reports" ],
         "x-roles" : [ "ADMIN", "SCHEDULER" ]
       }
     },
@@ -16191,7 +16666,7 @@
           },
           "employeeNo" : {
             "type" : "string",
-            "example" : "AD-1031",
+            "example" : "AD-1100",
             "maxLength" : 12,
             "minLength" : 0
           },
@@ -16268,6 +16743,58 @@
             "type" : "integer",
             "format" : "int64",
             "example" : 0
+          }
+        }
+      },
+      "CrewWorkload" : {
+        "type" : "object",
+        "properties" : {
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "daysOff" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Hari periode tanpa duty dan tanpa absensi",
+            "example" : 17
+          },
+          "dutyDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tanggal kalender yang tersentuh duty",
+            "example" : 12
+          },
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1008"
+          },
+          "fdpMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Jumlah FDP semua duty",
+            "example" : 4980
+          },
+          "flightMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Jumlah blok leg pairing periode ini",
+            "example" : 2415
+          },
+          "fullName" : {
+            "type" : "string",
+            "example" : "Nama Fiktif"
+          },
+          "layoverNights" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Malam di luar base di dalam pairing",
+            "example" : 3
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "FIRST_OFFICER"
           }
         }
       },
@@ -17392,6 +17919,45 @@
           }
         }
       },
+      "PositionWorkload" : {
+        "type" : "object",
+        "properties" : {
+          "crewCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 6
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "flightMinutes terbesar",
+            "example" : 2650
+          },
+          "mean" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Rata-rata flightMinutes",
+            "example" : 1985.5
+          },
+          "min" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "flightMinutes terkecil",
+            "example" : 1210
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "FIRST_OFFICER"
+          },
+          "stdDev" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Simpangan baku populasi flightMinutes",
+            "example" : 412.37
+          }
+        }
+      },
       "QualificationRequest" : {
         "type" : "object",
         "properties" : {
@@ -18184,6 +18750,43 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "WorkloadReport" : {
+        "type" : "object",
+        "properties" : {
+          "crew" : {
+            "type" : "array",
+            "description" : "Satu baris per kru aktif, urut nomor pegawai",
+            "items" : {
+              "$ref" : "#/components/schemas/CrewWorkload"
+            }
+          },
+          "endDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-31"
+          },
+          "periodId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "periodName" : {
+            "type" : "string",
+            "example" : "2027-01"
+          },
+          "positions" : {
+            "type" : "array",
+            "description" : "Sebaran flightMinutes per posisi",
+            "items" : {
+              "$ref" : "#/components/schemas/PositionWorkload"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2027-01-01"
           }
         }
       }

@@ -74,6 +74,17 @@ jobs:
           context: .
           file: docker/Dockerfile.${{ matrix.image }}
           push: false
+          load: true
           tags: crew-roster-${{ matrix.image }}:ci
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # PRD 22.1: fail on CRITICAL vulnerabilities that have a fix. Pinned to the v0.36.0 commit,
+      # because tags of this action have been moved before.
+      - name: Scan ${{ matrix.image }} image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: crew-roster-${{ matrix.image }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table

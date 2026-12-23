@@ -1,25 +1,56 @@
 # Crew Roster Manager
 
-Crew Roster Manager adalah backend REST API untuk menyusun, memvalidasi, dan menerbitkan roster bulanan pilot dan awak kabin maskapai fiktif **AeroDemo Airways**. Nilai utamanya ada di rule engine: setiap pelanggaran batas jam terbang, jam tugas, dan istirahat dijelaskan dalam satu kalimat yang menyebut aturan, angka batas, dan kru yang terlibat. Proyek ini adalah demo portofolio dengan data fiktif, bukan alat operasional maskapai.
+Crew Roster Manager adalah backend REST API untuk menyusun, memvalidasi, dan menerbitkan roster bulanan pilot dan awak kabin maskapai fiktif **AeroDemo Airways**. Menyusun roster kru berarti mematuhi banyak batas jam terbang, jam tugas, dan istirahat sekaligus, dan pelanggaran yang tidak bisa dijelaskan sulit diperbaiki. Karena itu nilai utamanya ada di rule engine: setiap pelanggaran dijelaskan dalam satu kalimat yang menyebut aturan, angka batas, dan kru yang terlibat. Solver CP-SAT lalu mengusulkan kru untuk kursi yang masih kosong.
 
-> **Status:** fase 1, milestone M5 (solver, cuti, tukar jadwal, kontrak beku). Worker CP-SAT mengusulkan kru untuk kursi kosong, dan scheduler menerima usulan yang masih lolos rule engine. Kru bisa mengajukan cuti dan tukar jadwal, sedangkan scheduler memutuskannya. Kontrak API v1 dibekukan: [docs/api/CONTRACT.md](docs/api/CONTRACT.md) dan pemeriksaan `oasdiff` di CI. Spesifikasi lengkap ada di [docs/PRD.md](docs/PRD.md).
+> Data seluruhnya fiktif. Ini demo portofolio, **bukan alat operasional maskapai**, dan angka aturannya **belum diverifikasi pilot maupun dicocokkan dengan teks regulasi resmi** (lihat [Aturan](#aturan-yang-diterapkan)).
+
+- **Demo publik:** _URL menyusul setelah penerapan_ (Swagger UI di `/swagger-ui.html`, kata sandi semua akun demo: `AeroDemo-Publik-2027`).
+- **Kontrak API v1 (beku):** [docs/api/openapi.json](docs/api/openapi.json) dan [docs/api/CONTRACT.md](docs/api/CONTRACT.md).
+- **Spesifikasi:** [docs/PRD.md](docs/PRD.md). **Panduan demo:** [docs/demo.md](docs/demo.md).
 
 ## Skenario demo
 
-_Diisi di M6: alur scheduler (buat periode, tugaskan kru, lihat dan perbaiki pelanggaran, minta usulan solver, terbitkan) dan alur kru (lihat jadwal dan sisa batas jam), dengan tangkapan layar Swagger UI._
+![Swagger UI Crew Roster Manager](docs/images/swagger-ui.png)
+
+Alur di Swagger UI (langkah lengkap dan skenario T1 sampai T8 di [docs/demo.md](docs/demo.md)):
+
+1. `scheduler1` login, lalu membuka periode `2027-01` beserta ringkasannya.
+2. Ia menugaskan kru ke pairing. Dry-run AD-1003 ke `P2701-T1-6` ditolak dengan penjelasan: _jam terbang 7 hari 31,5 jam melewati batas 30 jam_ (`FLIGHT_TIME_7D_EXCEEDED`).
+3. Ia memperbaikinya dengan kandidat yang layak dari `GET /pairings/{id}/candidates`.
+4. Ia meminta usulan solver. Solver mengisi semua kursi kecuali enam kursi `P2701-T7-1`, yang FDP-nya melampaui batas untuk siapa pun. Scheduler menerima usulan, menghapus T7, lalu menerbitkan periode.
+5. Kru `ad-1003` login dan melihat jadwal (`/me/schedule`, juga sebagai `.ics`) serta sisa batas jamnya (`/me/limits`).
+
+`DemoScenarioIT` menjalankan alur yang sama lewat HTTP di setiap build.
 
 ## Arsitektur
 
-_Diagram lengkap menyusul di M6._ Ringkasnya, satu repo Maven multi-module:
+```mermaid
+flowchart LR
+  client["Swagger UI / Postman<br/>frontend fase 2"] -->|HTTPS, JWT| api
+  subgraph api["roster-api (Spring Boot, 8080)"]
+    ctrl["Controller tipis"] --> svc["Service: penugasan, periode,<br/>cuti, tukar, laporan, iCal"]
+    svc --> port["RuleValidationPort"]
+  end
+  subgraph worker["roster-solver (worker, 8081 internal)"]
+    poll["SolverWorker: klaim run"] --> cpsat["CP-SAT (OR-Tools)"]
+  end
+  port --> rules["roster-rules<br/>rule engine Java murni"]
+  cpsat --> rules
+  svc --> persist["roster-persistence<br/>JPA, Flyway, pemuat input"]
+  poll --> persist
+  persist --> db[("PostgreSQL 16<br/>btree_gist")]
+  api -. "solver_runs (antrean)" .-> db
+  worker -. "usulan" .-> db
+```
 
 | Modul | Isi | Bergantung pada |
 | --- | --- | --- |
-| `roster-rules` | Rule engine Java murni: tanpa Spring, JPA, atau jam sistem | - |
-| `roster-persistence` | Entity JPA, repository, migrasi Flyway, pemuat input aturan | `roster-rules` |
+| `roster-rules` | Rule engine Java murni: tanpa Spring, JPA, atau jam sistem (`Clock` disuntik) | - |
+| `roster-persistence` | Entity JPA, repository, migrasi Flyway, pemuat input aturan, seed demo | `roster-rules` |
 | `roster-api` | Aplikasi Spring Boot REST (port 8080) | `roster-persistence` |
-| `roster-solver` | Worker usulan roster (OR-Tools); HTTP hanya untuk actuator | `roster-persistence` |
+| `roster-solver` | Worker usulan roster (OR-Tools CP-SAT); HTTP hanya untuk actuator | `roster-persistence` |
 
-Arah dependensi dan larangan membaca jam sistem dijaga tes ArchUnit.
+API dan worker hanya berbagi database. API menaruh run di tabel `solver_runs`, worker mengklaimnya dengan `FOR UPDATE SKIP LOCKED`, lalu menulis usulan yang sudah diperiksa ulang oleh rule engine yang sama. Arah dependensi dan larangan membaca jam sistem dijaga tes ArchUnit.
 
 ## Menjalankan lokal
 
@@ -31,20 +62,22 @@ docker compose -f docker/compose.yaml up -d --build
 open http://localhost:8080/swagger-ui.html
 ```
 
-Profil `local` mengisi data demo saat database masih kosong (PRD 19). Kesehatan aplikasi dapat dicek di `http://localhost:8080/actuator/health`. Di Windows, pakai `start` atau buka URL-nya di browser sebagai ganti `open`.
+Di Windows, pakai `start` atau buka URL-nya di browser sebagai ganti `open`. Profil `local` mengisi data demo saat database masih kosong. Semua akun memakai kata sandi `ROSTER_DEMO_PASSWORD` dari `.env`. Kesehatan aplikasi dapat dicek di `http://localhost:8080/actuator/health`.
 
-PostgreSQL compose dipublikasikan ke host di port **5433** agar tidak bentrok dengan PostgreSQL yang terpasang native. Untuk menjalankan API langsung dari IDE atau Maven:
+PostgreSQL compose dipublikasikan ke host di port **5433**, agar tidak bentrok dengan PostgreSQL yang terpasang native. Untuk menjalankan API langsung dari IDE atau Maven:
 
 ```text
 docker compose -f docker/compose.yaml up -d postgres
 ./mvnw -pl roster-api spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
+Penerapan demo publik: [docs/deploy.md](docs/deploy.md).
+
 ## Aturan yang diterapkan
 
 Aturan R01 sampai R14 mengikuti CASR Part 121 dan kerangka ICAO Annex 6 Part I. Rule engine ada di modul `roster-rules` (Java murni); setiap pelanggaran dijelaskan dalam bahasa Indonesia dari `messages_id.properties` modul itu.
 
-> **Peringatan:** angka batas aturan diambil dari sumber sekunder dan **belum dicocokkan dengan teks regulasi resmi, serta belum ditinjau pilot**. Semua angka hidup di konfigurasi `roster.rules.*` (PRD bagian 10), sehingga bisa dikoreksi tanpa mengubah kode.
+> **Peringatan:** angka batas aturan diambil dari sumber sekunder yang merujuk CASR Part 121 dan ICAO Annex 6. Angka-angka itu **belum dicocokkan dengan teks regulasi resmi dan belum ditinjau pilot** (PRD 25.1 V1 sampai V4 masih terbuka), sehingga tanggal akses sumber resmi belum bisa dicatat. Sampai verifikasi itu selesai, semua angka adalah asumsi kerja. Semuanya hidup di konfigurasi `roster.rules.*` (PRD bagian 10), sehingga bisa dikoreksi tanpa mengubah kode.
 
 | Aturan | Kode | Berlaku untuk | Nilai bawaan | Konfigurasi | Rujukan |
 | --- | --- | --- | --- | --- | --- |
@@ -67,7 +100,7 @@ Lapor duty: kokpit 60 menit dan kabin 75 menit sebelum berangkat; bebas tugas 30
 
 ## API
 
-Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](docs/api/openapi.json) dan di Swagger UI (`/swagger-ui.html`, aktif pada profil `local` dan `demo`). Ringkasan untuk fase 2, termasuk aturan perubahan sesudah beku, ada di [docs/api/CONTRACT.md](docs/api/CONTRACT.md). Peran tiap operasi juga tercantum di ekstensi OpenAPI `x-roles`. Koleksi Postman ada di [postman/](postman/), dan berkas JetBrains HTTP Client ada di [http/](http/).
+Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](docs/api/openapi.json) dan di Swagger UI (`/swagger-ui.html`, aktif pada profil `local` dan `demo`). Ringkasan untuk fase 2, termasuk aturan perubahan sesudah beku, ada di [docs/api/CONTRACT.md](docs/api/CONTRACT.md). Peran tiap operasi juga tercantum di ekstensi OpenAPI `x-roles`. Koleksi Postman ada di [postman/](postman/), dan berkas JetBrains HTTP Client ada di [http/](http/). Langkah mencoba di Swagger UI ada di [docs/demo.md](docs/demo.md).
 
 | Tag | Endpoint | Peran |
 | --- | --- | --- |
@@ -79,12 +112,14 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `flights` | `GET, POST /flights`, `GET, PUT, DELETE /flights/{id}` | ADMIN dan SCHEDULER |
 | `pairings` | `GET, POST /pairings`, `GET, DELETE /pairings/{id}`, `PUT /pairings/{id}/legs`, `GET /pairings/{id}/candidates` | ADMIN dan SCHEDULER ubah; CREW hanya membaca pairing miliknya di periode `PUBLISHED`. Kandidat: SCHEDULER |
 | `assignments` | `GET, POST /assignments`, `POST /assignments/validate`, `PUT, DELETE /assignments/{id}` | SCHEDULER (baca: juga ADMIN) |
-| `schedule` | `GET /me/schedule`, `GET /me/limits`, `GET /crew-members/{id}/schedule`, `GET /crew-members/{id}/limits` | `/me`: CREW, periode terbit saja. Per kru: ADMIN dan SCHEDULER (semua periode); CREW hanya dirinya sendiri |
+| `schedule` | `GET /me/schedule`, `GET /me/schedule.ics`, `GET /me/limits`, `GET /crew-members/{id}/schedule`, `GET /crew-members/{id}/limits` | `/me`: CREW, periode terbit saja. Per kru: ADMIN dan SCHEDULER (semua periode); CREW hanya dirinya sendiri |
 | `leave` | `GET, POST /leave-requests`, `GET /leave-requests/{id}`, `POST /leave-requests/{id}/approve`, `/reject`, `/cancel` | CREW mengajukan dan membatalkan miliknya; SCHEDULER menyetujui dan menolak |
 | `swaps` | `GET, POST /swap-requests`, `GET /swap-requests/{id}`, `POST /swap-requests/{id}/accept`, `/decline`, `/cancel`, `/approve`, `/reject` | CREW mengajukan (pemohon), menerima atau menolak (target), membatalkan (pemohon); SCHEDULER menyetujui dan menolak |
 | `solver` | `GET, POST /roster-periods/{periodId}/solver-runs`, `GET /solver-runs/{id}`, `GET /solver-runs/{id}/suggestions`, `POST /solver-runs/{id}/accept`, `/cancel` | SCHEDULER |
 | `notifications` | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` | Semua pengguna, hanya notifikasi miliknya |
+| `reports` | `GET /reports/workload?periodId=` | ADMIN dan SCHEDULER |
 | `audit` | `GET /audit-events`, `GET /audit-events/{id}` | ADMIN dan SCHEDULER |
+| `ops` | `POST /admin/demo-data/reset` (hanya profil `demo`), `GET /actuator/prometheus`; publik: `GET /actuator/health`, `/actuator/info` | ADMIN |
 
 Konvensi (PRD 12):
 - Galat selalu berbentuk `{ status, code, message, requestId, timestamp, details?, violations?, currentVersion? }`, dengan pesan berbahasa Indonesia. `violations` memuat pelanggaran aturan beserta penjelasannya (`ASSIGNMENT_REJECTED`, `PAIRING_INVALID`).
@@ -100,104 +135,78 @@ Konvensi (PRD 12):
 - Aksi status cuti dan tukar jadwal (`approve`, `reject`, `cancel`, `accept`, `decline`) wajib `If-Match`. Kru yang bukan pihak permintaan mendapat 404.
 - Tukar jadwal kedaluwarsa pada yang lebih awal dari (keberangkatan pertama - 48 jam) dan (diajukan + 7 hari). Job `swap-expiry` (tiap 10 menit) menandainya `EXPIRED`; job lain membersihkan `Idempotency-Key` dan refresh token lama. Tiap job memakai advisory lock PostgreSQL, jadi aman dengan beberapa instans API.
 - Setiap operasi tulis yang berhasil menambah tepat satu baris di jejak audit (`GET /audit-events`), termasuk login berhasil dan gagal.
-
-**Mencoba di Swagger UI**
-
-1. Buka `http://localhost:8080/swagger-ui.html`.
-2. Jalankan `POST /api/v1/auth/login` dengan `{ "username": "scheduler1", "password": "<ROSTER_DEMO_PASSWORD>" }`.
-3. Salin `accessToken` dari respons, klik **Authorize**, lalu tempel token itu.
-4. Coba `GET /api/v1/crew-members`, lalu `GET /api/v1/auth/me`.
-5. Saat access token kedaluwarsa setelah 15 menit, pakai `POST /api/v1/auth/refresh` dengan `refreshToken` dari langkah 2.
-
-**Contoh alur M5: solver, tukar jadwal, dan cuti** (compose dengan kontainer `solver`, data seed)
-
-1. Sebagai `scheduler1`: `POST /api/v1/roster-periods/<id>/solver-runs` dengan `{ "timeLimitSeconds": 30 }` membalas 202 `QUEUED` beserta `Location`.
-2. `GET /api/v1/solver-runs/<runId>` sampai statusnya `SUCCEEDED`. `stats` memuat jumlah usulan, kursi yang tetap kosong, dan `unfillablePairings`. `P2701-T7-1` selalu masuk daftar ini, karena FDP-nya melampaui batas untuk kru siapa pun.
-3. `GET /api/v1/solver-runs/<runId>/suggestions`: usulan per kursi, beserta pelanggaran yang akan muncul bila semuanya diterima.
-4. `POST /api/v1/solver-runs/<runId>/accept` dengan `{ "mode": "ALL" }`: `created[]` berisi penugasan baru (`source = SOLVER`), dan `rejected[]` berisi usulan yang sudah tidak lolos beserta alasannya.
-5. `GET /api/v1/pairings?periodId=<id>&unfilled=true` menampilkan pairing yang masih punya kursi kosong. Selain T7, data seed menyisakan beberapa pairing lain, karena kru tertentu (terutama purser) sudah mencapai batasnya. Jumlah pastinya bisa berbeda antar run, sebab solver di compose memakai beberapa thread dengan batas waktu. Scheduler mengisinya secara manual, atau menghapus penugasan yang tersisa (`DELETE /api/v1/assignments/<id>`) lalu pairing-nya (`DELETE /api/v1/pairings/<id>`), keduanya dengan `If-Match`. Setelah tidak ada lagi `COMPLEMENT_INCOMPLETE`, publish periode membalas 200.
-6. Tukar jadwal: login `ad-1003`, lalu `POST /api/v1/swap-requests` untuk salah satu penugasannya, dengan `targetCrewMemberId` seorang kapten lain. Target menjalankan `POST .../accept`, lalu `scheduler1` menjalankan `POST .../approve`. Penugasan berpindah (`source = SWAP`), dan kedua kru menerima `SWAP_DECIDED`. Tukar yang akan menimbulkan `ERROR` ditolak 422 `SWAP_ILLEGAL` beserta `violations`.
-7. Cuti: kru mengajukan `POST /api/v1/leave-requests` dengan `{ "type": "ANNUAL_LEAVE", "startDate": "...", "endDate": "..." }`. `conflicts[]` menunjukkan penugasan yang bertabrakan. Scheduler menyetujui setelah penugasan itu dilepas; bila belum, 422 `LEAVE_CONFLICTS_WITH_ASSIGNMENTS`.
-
-**Contoh alur M4: menerbitkan periode dan melihat jadwal kru**
-
-1. `GET /api/v1/roster-periods/<id>/summary` sebagai `scheduler1`: jumlah pairing, kursi yang dibutuhkan dan terisi, jumlah `ERROR` dan `WARNING`, serta jam terbang tiap kru.
-2. `POST /api/v1/roster-periods/<id>/publish` dengan `If-Match` dari `ETag` periode: seed 2027-01 sengaja ditolak 422 `PERIOD_HAS_ERRORS`, karena 37 pairing masih punya kursi kosong (`COMPLEMENT_INCOMPLETE`). Alur M5 di atas mengisinya dengan solver.
-3. Untuk mencoba penerbitan sekarang, buat periode baru (misalnya `2027-02`), lalu tambahkan penerbangan dan satu pairing yang semua kursinya terisi. Penerbitannya akan 200, dan tiap kru yang bertugas menerima notifikasi `ROSTER_PUBLISHED`.
-4. Login sebagai kru itu (misalnya `ad-1001`):
-    - `GET /api/v1/me/schedule?from=2027-02-01&to=2027-02-28`: pairing, duty (lapor, bebas tugas, FDP, jam terbang), leg, dan absensi.
-    - `GET /api/v1/me/limits?asOf=2027-02-10`: sisa jam terbang 24 jam, 7 hari, bulan, dan tahun.
-    - `GET /api/v1/notifications?unread=true`: notifikasi yang belum dibaca.
-5. `GET /api/v1/crew-members/<AD-1003>/limits?asOf=2027-01-08` sebagai scheduler: batas jam yang menghitung periode `DRAFT` juga.
-6. Ubah penugasan pada periode `PUBLISHED` dengan `changeReason`, misalnya `"Kru semula sakit"`. Kru lama dan kru baru masing-masing menerima `ASSIGNMENT_CHANGED`.
-
-**Contoh alur M3: melihat penjelasan pelanggaran**
-
-1. `GET /api/v1/roster-periods/<id>/violations`: keadaan awal seed tanpa `ERROR`. `WARNING`-nya hanya `LIMIT_NEARLY_REACHED` untuk AD-1003 dan `COMPLEMENT_INCOMPLETE` untuk slot kosong. Filter: `?severity=`, `?crewMemberId=`, `?code=`.
-2. `POST /api/v1/assignments/validate` dengan pairing `P2701-T1-6`, kru AD-1003, posisi `CAPTAIN`, slot 1: `allowed=false`, `FLIGHT_TIME_7D_EXCEEDED`, `actual` 31,5, dan `limit` 30, beserta kalimat penjelasannya.
-3. Skenario lain dari PRD 19: `T2-B` untuk AD-1017 (istirahat kabin dikurangi tanpa kompensasi), `T3-A` atau `T3-B` untuk AD-1007 (medical), `T4-1` untuk AD-1009 (cuti), `T5-1` untuk AD-1010 (type rating), `T7-1` untuk siapa pun (FDP), dan `T8-7` untuk AD-1015 (istirahat mingguan).
-
-**Contoh alur M2: menugaskan kru ke pairing**
-
-1. `GET /api/v1/roster-periods`: salin `id` periode `2027-01`.
-2. `GET /api/v1/pairings?periodId=<id>&unfilled=true`: pilih satu pairing, misalnya `P2701-T6-A`.
-3. `GET /api/v1/pairings/{id}`: lihat leg, duty kokpit dan kabin (jam lapor dan bebas tugas), komplemen, dan penugasan yang sudah ada.
-4. `GET /api/v1/pairings/{id}/candidates?position=CAPTAIN`: daftar kapten yang bisa mengisi slot kosong pertama.
-5. `POST /api/v1/assignments/validate` dengan `{ "pairingId": "...", "crewMemberId": "...", "position": "CAPTAIN", "slotNo": 1 }`: dry-run, tidak menyimpan apa pun.
-6. `POST /api/v1/assignments` dengan body yang sama: 201, `ETag: "0"`.
-7. Tugaskan kapten yang sama (AD-1001) ke `P2701-T6-B`, yang waktunya berimpit dengan `P2701-T6-A`: 422 `ASSIGNMENT_REJECTED` dengan pelanggaran `ASSIGNMENT_OVERLAP` yang menyebut kedua pairing.
-8. `GET /api/v1/audit-events?periodId=<id>`: jejak penugasan tadi, terbaru dulu.
-
-**Akun demo** (dibuat seed pada profil `local` dan `demo`; semuanya memakai kata sandi dari `ROSTER_DEMO_PASSWORD`, nilai bawaan di `.env.example` adalah `replace-me`):
-
-| Nama pengguna | Peran | Catatan |
-| --- | --- | --- |
-| `admin` | ADMIN | Data master dan pengguna |
-| `scheduler1`, `scheduler2` | SCHEDULER | Dua akun untuk mencoba edit bersamaan (409) |
-| `ad-1001` sampai `ad-1030` | CREW | Satu akun per kru. AD-1001 sampai AD-1006 kapten, AD-1007 sampai AD-1012 first officer, AD-1013 sampai AD-1016 purser, sisanya pramugari/pramugara |
-
-Data roster di seed: periode `2027-01` (1 sampai 31 Januari 2027, status `DRAFT`) dengan 128 penerbangan, 59 pairing berbase CGK, dan 146 penugasan awal yang masing-masing lolos rule engine.
-- 36 pairing reguler `P2701-001` sampai `P2701-036`: 20 pulang-hari, 12 menginap, dan 4 tiga hari. Semuanya berangkat antara 05:00 dan 20:00 WIB.
-- 23 pairing skenario `P2701-T1-1` sampai `P2701-T8-7` untuk skenario emas T1 sampai T8 (PRD 19).
-- 132 penugasan reguler: semua kursi 22 pairing reguler (indeks mod 5 bernilai 0, 1, atau 2), diisi kru non-skenario dengan jam terbang terkecil yang tidak memicu pelanggaran apa pun.
-- 14 penugasan penyiapan skenario: AD-1003 di `T1-1` sampai `T1-5`, AD-1017 di `T2-A` dan `T2-C`, AD-1001 di `T6-A`, dan AD-1015 di `T8-1` sampai `T8-6`. Pairing aksi uji dibiarkan kosong.
-
-Data skenario kru yang sudah tertanam di seed:
-- AD-1007: medical berakhir 20 Januari 2027 (T3).
-- AD-1009: cuti tahunan 12 sampai 14 Januari 2027 (T4).
-- AD-1010: type rating A320 baru berlaku 10 Januari 2027 (T5).
-
-Lima kali login gagal berturut-turut mengunci akun selama 15 menit. Login dibatasi 10 permintaan per menit per alamat IP, dan endpoint lain 300 per menit.
+- Job harian `credential-reminders` (02:00 WIB) membuat notifikasi `CREDENTIAL_EXPIRING` 30, 14, 7, dan 0 hari sebelum kredensial habis, untuk kru itu dan semua admin, masing-masing sekali per ambang.
+- Lima kali login gagal berturut-turut mengunci akun selama 15 menit. Login dibatasi 10 permintaan per menit per alamat IP, dan endpoint lain 300 per menit.
+- Untuk frontend fase 2, asal yang diizinkan diatur lewat `ROSTER_CORS_ALLOWED_ORIGINS` (dipisah koma; kosong berarti tanpa CORS).
 
 ## Menjalankan tes
 
 ```text
-./mvnw verify          # format, unit, integrasi (Testcontainers), ArchUnit, cakupan
-./mvnw spotless:apply  # rapikan format sebelum commit
-./mvnw -pl roster-rules test
+./mvnw verify                      # format, unit, integrasi (Testcontainers), ArchUnit, cakupan
+./mvnw spotless:apply              # rapikan format sebelum commit
+./mvnw -pl roster-rules test       # rule engine saja
+./mvnw -pl roster-rules -Ppit test-compile org.pitest:pitest-maven:mutationCoverage   # PIT
 ```
 
-Tes integrasi (`*IT`) memakai PostgreSQL sungguhan lewat Testcontainers, jadi Docker harus berjalan. Di Windows, tes yang memuat pustaka native OR-Tools dilewati bila `msvcp140.dll` di JDK lebih tua dari 14.40 (OR-Tools 9.15 crash dengan runtime itu, ADR 0002 butir 57). CI di Linux selalu menjalankan semuanya. `OpenApiDocsCompletenessIT` memastikan tiap operasi punya ringkasan, deskripsi, contoh, `x-roles`, dan kode galat. `OpenApiContractIT` membandingkan dokumen OpenAPI dengan `docs/api/openapi.json`. Setelah perubahan API yang disengaja, perbarui berkas itu dengan `./mvnw verify -Dopenapi.update=true`, lalu commit hasilnya. Ambang cakupan JaCoCo: `roster-rules` 90 persen baris dan 80 persen cabang; modul lain 70 persen baris.
+Tes integrasi (`*IT`) memakai PostgreSQL sungguhan lewat Testcontainers, jadi Docker harus berjalan.
+
+- **Tes kunci:**
+  - `GoldenScenarioIT`: skenario emas T1 sampai T8.
+  - `DemoScenarioIT`: alur demo PRD 3 lewat HTTP.
+  - `SeedSolverIT`: solver mengisi seed kecuali T7.
+  - `SecurityIT`: matriks peran PRD 14.
+  - `OpenApiContractIT`: dokumen OpenAPI sama dengan `docs/api/openapi.json`. Setelah perubahan API yang disengaja, jalankan `./mvnw verify -Dopenapi.update=true`.
+  - Di `roster-rules` ada tes properti jetCheck, dengan seed tercatat di log.
+- **Cakupan JaCoCo:** `roster-rules` minimal 90 persen baris dan 80 persen cabang; modul lain 70 persen baris.
+- **PIT pada `roster-rules`** (M6): 352 mutan; 301 terbunuh (**86 persen**), 5 tidak tercakup. Kekuatan tes 87 persen, cakupan baris kelas termutasi 99 persen.
+- **Windows:** tes yang memuat pustaka native OR-Tools dilewati bila `msvcp140.dll` di JDK lebih tua dari 14.40 (ADR 0002 butir 57). CI di Linux selalu menjalankan semuanya.
 
 ## Keputusan arsitektur
 
 - [ADR 0001: versi dan hasil pemeriksaan kecocokan](docs/adr/0001-versions.md)
-- [ADR 0002: penyesuaian terhadap PRD](docs/adr/0002-prd-adjustments.md)
+- [ADR 0002: penyesuaian terhadap PRD](docs/adr/0002-prd-adjustments.md). Semua keputusan yang tidak diatur PRD, seperti kru cadangan di seed, definisi kolom laporan beban kerja, dan aturan pengingat, tercatat di sini per butir.
 
 ## Hasil ukur target non-fungsional
 
-_Pengukuran lengkap di M6 (PRD 21.4)._
+Diukur sekali pada 23 Desember 2026 dengan `scripts/measure-targets.ps1`. Lingkungannya stack compose lokal (Docker Desktop di Windows 11). Kontainer API dibatasi 2 CPU dan 1 GB memori (`docker update --cpus 2 --memory 1g`), sesuai PRD 21.4.
 
-| Ukuran | Target | Hasil | Cara ukur |
-| --- | --- | --- | --- |
-| Validasi dry-run (`POST /assignments/validate`) pada seed | p95 di bawah 150 ms | p95 46 ms, p50 31 ms | `ValidationLatencyIT`: 20 pemanasan lalu 100 permintaan aksi T1 lewat MockMvc, PostgreSQL Testcontainers, laptop pengembang |
+Datanya seed periode Januari 2027 sesudah solver mengisi semua kursi kecuali T7 dan periode diterbitkan: 49 kru, 58 pairing, 348 penugasan.
+
+Waktu diukur dari sisi klien, jadi jaringan lokal dan overhead klien ikut terhitung. Setiap pengukuran didahului 10 panggilan pemanasan. Antarpanggilan ada jeda 250 ms di luar stopwatch, agar tidak terkena pembatas laju.
+
+| Pengukuran | Panggilan | p50 | p95 | Maks | Target PRD 21.4 |
+| --- | --- | --- | --- | --- | --- |
+| `POST /assignments/validate` (dry-run T1) | 100 | 18,9 ms | 26,3 ms | 30,9 ms | p95 < 150 ms |
+| `GET /me/schedule` (kru) | 100 | 12,3 ms | 14,6 ms | 16,4 ms | p95 < 200 ms |
+| `GET /me/limits` (kru) | 100 | 12,0 ms | 14,1 ms | 17,3 ms | p95 < 200 ms |
+| `GET /roster-periods/{id}/violations` (validasi seluruh periode) | 10 | 25,7 ms | 32,0 ms | 32,0 ms | < 1,5 s |
+| Waktu mulai API (termasuk migrasi Flyway, dengan batas 2 CPU) | 1 | | | 12,7 s | < 20 s |
+
+Solver dengan setelan bawaan (batas 60 detik, `min(4, CPU)` thread) selesai `SUCCEEDED` dalam 61 detik. Hasilnya 202 usulan, dan yang tersisa hanya 6 kursi T7 yang memang tidak bisa diisi.
+
+Angka ini dari satu mesin pengembang, bukan uji beban. Ukur ulang di tempat penerapan dengan perintah yang sama.
 
 ## Batasan
 
-- Semua data fiktif: maskapai, nama kru, nomor lisensi, dan jadwal.
-- Bukan alat operasional maskapai. Aturan disederhanakan: tanpa augmented crew, split duty, perpanjangan FDP, atau aklimatisasi.
-- Jam terbang dihitung dari blok terjadwal, bukan jam aktual.
+- **Data fiktif:** maskapai, nama kru, nomor lisensi, rute, dan jadwal.
+- **Bukan alat operasional maskapai.** Jangan dipakai untuk merencanakan penerbangan sungguhan.
+- **Aturan disederhanakan:**
+  - tanpa augmented crew, split duty, perpanjangan FDP, aklimatisasi, atau WOCL;
+  - FDP tidak memakai tabel bertingkat;
+  - jam terbang dihitung dari blok terjadwal, bukan jam aktual.
+- **Angka aturan belum diverifikasi pilot** dan belum dicocokkan dengan teks resmi CASR dan ICAO (lihat peringatan di atas).
+- **Notifikasi** hanya tersimpan di aplikasi, tanpa email atau push.
+- **Satu maskapai dan satu zona kalender** (`Asia/Jakarta`).
 
-## Pembagian fase
+## Pembagian fase dan kontrak API
 
-Fase 1 (backend) berakhir dengan kontrak API yang dibekukan. Fase 2 (antarmuka web) hanya memakai kontrak itu. Detail serah terima ada di PRD bagian 24.
+Fase 1 (backend ini) berakhir dengan kontrak API v1 yang dibekukan sejak M5. Fase 2 (antarmuka web) hanya memakai kontrak itu.
+
+- **Kontrak:** [docs/api/CONTRACT.md](docs/api/CONTRACT.md) merangkum aturan perubahan sesudah beku dan pemetaan layar ke endpoint.
+- **Peran:** tiap operasi mencantumkan perannya di ekstensi `x-roles`.
+- **Penjaga di CI:** `contract.yml` (oasdiff) menolak perubahan yang merusak.
+- **Serah terima:** detail serah terima ada di PRD bagian 24.
+
+## Lisensi
+
+[MIT](LICENSE), beserta pernyataan bahwa data fiktif, bukan alat operasional, dan aturan disederhanakan.

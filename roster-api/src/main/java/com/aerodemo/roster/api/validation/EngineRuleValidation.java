@@ -1,5 +1,7 @@
 package com.aerodemo.roster.api.validation;
 
+import com.aerodemo.roster.api.common.metrics.RosterMetrics;
+import com.aerodemo.roster.api.common.metrics.RosterMetrics.ValidationScope;
 import com.aerodemo.roster.persistence.rules.RuleInputLoader;
 import com.aerodemo.roster.persistence.rules.RuleSettings;
 import com.aerodemo.roster.rules.Assignment;
@@ -28,14 +30,33 @@ class EngineRuleValidation implements RuleValidationPort {
 
   private final RuleInputLoader loader;
   private final RuleSettings settings;
+  private final RosterMetrics metrics;
 
-  EngineRuleValidation(RuleInputLoader loader, RuleSettings settings) {
+  EngineRuleValidation(RuleInputLoader loader, RuleSettings settings, RosterMetrics metrics) {
     this.loader = loader;
     this.settings = settings;
+    this.metrics = metrics;
   }
 
   @Override
   public List<Violation> validate(
+      UUID periodId,
+      List<ProposedAssignment> proposed,
+      Collection<UUID> removedAssignmentIds,
+      Collection<UUID> crewScope) {
+    return metrics.validation(
+        ValidationScope.CREW,
+        () -> validateChange(periodId, proposed, removedAssignmentIds, crewScope));
+  }
+
+  @Override
+  public List<Violation> validateSwap(
+      UUID periodId, List<ProposedAssignment> proposed, Collection<UUID> crewScope) {
+    return metrics.validation(
+        ValidationScope.SWAP, () -> validateChange(periodId, proposed, List.of(), crewScope));
+  }
+
+  private List<Violation> validateChange(
       UUID periodId,
       List<ProposedAssignment> proposed,
       Collection<UUID> removedAssignmentIds,
@@ -59,11 +80,15 @@ class EngineRuleValidation implements RuleValidationPort {
 
   @Override
   public List<Violation> validatePeriod(UUID periodId) {
-    RosterSnapshot snapshot = loader.load(periodId, Set.of(), Set.of(), settings.zone());
-    return settings
-        .engine()
-        .validate(snapshot, settings.config(), settings.zone(), Set.of())
-        .violations();
+    return metrics.validation(
+        ValidationScope.PERIOD,
+        () -> {
+          RosterSnapshot snapshot = loader.load(periodId, Set.of(), Set.of(), settings.zone());
+          return settings
+              .engine()
+              .validate(snapshot, settings.config(), settings.zone(), Set.of())
+              .violations();
+        });
   }
 
   @Override

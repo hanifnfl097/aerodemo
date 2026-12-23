@@ -1,0 +1,50 @@
+# Public demo (PRD 22.4), from the images that images.yml pushes to GitHub Container Registry.
+# Run from the repository root on the demo host:
+#   cp .env.demo.example .env.demo   # then fill in the secrets
+#   docker compose -f docker/compose.demo.yaml --env-file .env.demo up -d
+# Steps and checks: docs/deploy.md.
+name: crew-roster-demo
+
+x-app: &app
+  env_file: ../.env.demo
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # Remove this service and point ROSTER_DB_URL at a managed PostgreSQL 16 with btree_gist when the
+  # platform provides one.
+  postgres:
+    image: postgres:16
+    env_file: ../.env.demo
+    restart: unless-stopped
+    volumes:
+      - demo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    <<: *app
+    image: ${ROSTER_IMAGE_PREFIX:-ghcr.io/hanifnfl097/aerodemo}-api:${ROSTER_IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    ports:
+      # Put the platform's HTTPS proxy in front; the API itself speaks plain HTTP.
+      - "${ROSTER_API_HOST_PORT:-8080}:8080"
+
+  solver:
+    <<: *app
+    image: ${ROSTER_IMAGE_PREFIX:-ghcr.io/hanifnfl097/aerodemo}-solver:${ROSTER_IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      # PRD 22.4: the worker is capped at 512 MB of heap. OR-Tools memory is native, outside it.
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    # Port 8081 (health and /actuator/prometheus) stays on the compose network.
+
+volumes:
+  demo-pgdata:

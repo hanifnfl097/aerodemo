@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aerodemo.roster.api.support.AbstractApiIT;
+import com.aerodemo.roster.persistence.demo.DemoDataConstants;
+import com.aerodemo.roster.rules.Position;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,11 +38,19 @@ class CrewIT extends AbstractApiIT {
     mockMvc
         .perform(as(SCHEDULER, get("/api/v1/crew-members?roleGroup=COCKPIT&size=50")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.page.totalElements").value(12))
+        .andExpect(jsonPath("$.page.totalElements").value(DemoDataConstants.COCKPIT_CREW))
         .andExpect(jsonPath("$.content[0].employeeNo").value("AD-1001"));
     mockMvc
         .perform(as(ADMIN, get("/api/v1/crew-members?position=PURSER")))
-        .andExpect(jsonPath("$.page.totalElements").value(4));
+        // PRD 19's four pursers plus the reserve ones (ADR 0002).
+        .andExpect(
+            jsonPath("$.page.totalElements")
+                .value(
+                    4
+                        + (int)
+                            DemoDataConstants.RESERVE_POSITIONS.stream()
+                                .filter(p -> p == Position.PURSER)
+                                .count()));
     mockMvc
         .perform(as(ADMIN, get("/api/v1/crew-members?q=ad-1030")))
         .andExpect(jsonPath("$.content.length()").value(1))
@@ -72,10 +82,10 @@ class CrewIT extends AbstractApiIT {
         .perform(
             withJson(
                 as(ADMIN, post("/api/v1/crew-members")),
-                crewBody("AD-1031", "CABIN", "FLIGHT_ATTENDANT")))
+                crewBody("AD-1100", "CABIN", "FLIGHT_ATTENDANT")))
         .andExpect(status().isCreated())
         .andExpect(header().string(HttpHeaders.ETAG, "\"0\""))
-        .andExpect(jsonPath("$.employeeNo").value("AD-1031"))
+        .andExpect(jsonPath("$.employeeNo").value("AD-1100"))
         .andExpect(jsonPath("$.roleGroup").value("CABIN"))
         .andExpect(jsonPath("$.status").value("ACTIVE"));
   }
@@ -85,7 +95,7 @@ class CrewIT extends AbstractApiIT {
     mockMvc
         .perform(
             withJson(
-                as(ADMIN, post("/api/v1/crew-members")), crewBody("AD-1031", "COCKPIT", "PURSER")))
+                as(ADMIN, post("/api/v1/crew-members")), crewBody("AD-1100", "COCKPIT", "PURSER")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.details[0].field").value("position"))
@@ -94,14 +104,14 @@ class CrewIT extends AbstractApiIT {
 
   @Test
   void crewMemberValidation() throws Exception {
-    Map<String, Object> unknownBase = crewBody("AD-1031", "CABIN", "PURSER");
+    Map<String, Object> unknownBase = crewBody("AD-1100", "CABIN", "PURSER");
     unknownBase.put("baseAirportId", UUID.randomUUID());
     mockMvc
         .perform(withJson(as(ADMIN, post("/api/v1/crew-members")), unknownBase))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.details[0].field").value("baseAirportId"));
 
-    Map<String, Object> tooLong = crewBody("AD-1031-TOO-LONG", "CABIN", "PURSER");
+    Map<String, Object> tooLong = crewBody("AD-1100-TOO-LONG", "CABIN", "PURSER");
     mockMvc
         .perform(withJson(as(ADMIN, post("/api/v1/crew-members")), tooLong))
         .andExpect(status().isBadRequest())
