@@ -2,7 +2,9 @@
 # Build context: repository root (see docker/compose.yaml).
 # Runtime base is glibc-based Ubuntu (not Alpine): OR-Tools native libraries need glibc (PRD 17.1).
 
-FROM eclipse-temurin:21-jdk AS build
+# The jar is platform independent (OR-Tools ships every native library), so the build stage runs
+# on the builder's own platform; only the runtime stage is per target platform.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./

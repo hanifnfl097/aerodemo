@@ -292,6 +292,14 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **`release.yml`:** memakai `gh` bawaan runner.
     - **`demo-reset.yml`:** dilewati tanpa gagal selama secrets `DEMO_BASE_URL` dan `DEMO_ADMIN_PASSWORD` belum diisi.
 79. **Kata sandi demo publik ditulis di README** (keputusan pemilik proyek). Nilainya khusus demo publik, berbeda dari `.env` lokal, dan tidak memberi akses ke apa pun selain data fiktif yang direset tiap malam.
+80. **Image juga untuk `linux/arm64`, dan HTTPS opsional lewat Caddy di `compose.demo.yaml`** (pasca-M6, untuk demo publik di VM ARM gratis seperti Oracle Cloud Always Free):
+    - **Build:** tahap build Maven berjalan di platform builder (`--platform=$BUILDPLATFORM`), karena jar tidak bergantung platform; OR-Tools membawa library native `linux-aarch64`. Hanya tahap runtime yang dibuat per platform, lewat QEMU di `images.yml`.
+    - **Trivy** memindai varian amd64. Varian arm64 memakai jar dan base image yang sama untuk platformnya.
+    - **Uji lokal:** image arm64 di bawah emulasi menjalankan migrasi, seed, dan satu run solver hingga `SUCCEEDED`.
+    - **Caddy** (profil `https`) mengurus sertifikat Let's Encrypt, membuang `X-Forwarded-For` kiriman klien, dan menulis alamat klien yang asli. Karena itu API di belakangnya boleh memercayai header itu (`ROSTER_SECURITY_TRUSTFORWARDEDHEADERS=true`), asalkan port 8080 hanya terikat ke loopback. Tanpa itu, semua pengunjung berbagi satu bucket pembatas laju milik proxy.
+    - **Uji lokal pengaman ini:**
+      - langsung ke API dengan XFF berbeda: tidak ada 429;
+      - lewat Caddy dengan XFF palsu: permintaan login ke-11 dibalas 429.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

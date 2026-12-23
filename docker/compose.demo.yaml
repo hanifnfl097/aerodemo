@@ -34,7 +34,9 @@ services:
       SPRING_PROFILES_ACTIVE: demo
       JAVA_TOOL_OPTIONS: -Xmx512m
     ports:
-      # Put the platform's HTTPS proxy in front; the API itself speaks plain HTTP.
+      # The API speaks plain HTTP: put HTTPS in front, either the platform's proxy or the caddy
+      # service below. Behind a proxy on the same host, bind it to loopback only:
+      # ROSTER_API_HOST_PORT=127.0.0.1:8080.
       - "${ROSTER_API_HOST_PORT:-8080}:8080"
 
   solver:
@@ -46,5 +48,26 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx512m
     # Port 8081 (health and /actuator/prometheus) stays on the compose network.
 
+  # Optional HTTPS with an automatic Let's Encrypt certificate, for a plain VM:
+  #   docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile https up -d
+  # Needs ROSTER_PUBLIC_HOST (a DNS name pointing at the VM) and ports 80 and 443 open.
+  # Caddy drops X-Forwarded-For sent by clients and sets the real client address, so the API may
+  # trust it (ROSTER_SECURITY_TRUSTFORWARDEDHEADERS=true) as long as port 8080 is not public.
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${ROSTER_PUBLIC_HOST:-localhost} --to api:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
 volumes:
   demo-pgdata:
+  caddy-data:
+  caddy-config:
