@@ -27,6 +27,8 @@ jobs:
         image: [api, solver]
     steps:
       - uses: actions/checkout@v7
+      # arm64 too, for ARM hosts such as Oracle Cloud's Always Free Ampere instances.
+      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
 
       # Registry paths must be lower case; the owner name may not be.
@@ -74,12 +76,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Same build inputs and cache as the scanned image, so the pushed layers are the scanned ones.
+      # Same build inputs and cache as the scanned image, so the amd64 layers pushed are the scanned
+      # ones. The arm64 variant has the same jar on the same base image for that platform.
       - name: Push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/Dockerfile.${{ matrix.image }}
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

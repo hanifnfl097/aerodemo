@@ -55,12 +55,29 @@ Copy `.env.demo.example` to `.env.demo` on the host and fill in every value (PRD
 
 `.env.demo` is ignored by git; never commit it.
 
+Also set, for the compose file itself:
+
+| Variable | Value |
+| --- | --- |
+| `ROSTER_IMAGE_TAG` | `main` until the `v1.0.0` tag exists, then `latest` or `1.0.0`. |
+| `ROSTER_API_HOST_PORT` | `127.0.0.1:8080` behind a proxy on the same host. |
+| `ROSTER_PUBLIC_HOST` | The DNS name for the `caddy` service, e.g. `203-0-113-5.sslip.io` (sslip.io resolves it to that IP). |
+| `ROSTER_SECURITY_TRUSTFORWARDEDHEADERS` | `true` behind the `caddy` service (or another proxy that sets `X-Forwarded-For`) with port 8080 not public; otherwise `false`. |
+
 ## 4. Start
 
 ```sh
 docker compose -f docker/compose.demo.yaml --env-file .env.demo pull
 docker compose -f docker/compose.demo.yaml --env-file .env.demo up -d
 ```
+
+On a plain VM without a platform proxy, add the bundled Caddy for HTTPS. It needs ports 80 and 443 open to the internet:
+
+```sh
+docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile https up -d
+```
+
+Caddy gets a Let's Encrypt certificate for `ROSTER_PUBLIC_HOST` and redirects HTTP to HTTPS. The images are built for `linux/amd64` and `linux/arm64`, so ARM hosts such as Oracle Cloud's Always Free Ampere instances work.
 
 To use a managed database, remove the `postgres` service and its `depends_on` entries, then point `ROSTER_DB_URL` at it.
 
@@ -99,8 +116,8 @@ Until both exist, the workflow does nothing and still succeeds.
 ## Updating
 
 ```sh
-docker compose -f docker/compose.demo.yaml --env-file .env.demo pull
-docker compose -f docker/compose.demo.yaml --env-file .env.demo up -d
+docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile https pull
+docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile https up -d
 ```
 
-New migrations run at start. The demo data is reset at night anyway, so an upgrade needs no data steps.
+Leave out `--profile https` when the platform provides HTTPS. New migrations run at start. The demo data is reset at night anyway, so an upgrade needs no data steps.
