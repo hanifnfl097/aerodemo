@@ -67,6 +67,21 @@ services:
     depends_on:
       - api
 
+  # Optional on-demand demo from any machine with Docker (a laptop), no inbound ports or domain:
+  #   docker compose -f docker/compose.demo.yaml --env-file .env.demo --profile tunnel up -d
+  #   docker compose -f docker/compose.demo.yaml --env-file .env.demo logs tunnel   # the URL
+  # A Cloudflare quick tunnel gives a random https://<words>.trycloudflare.com address that changes
+  # on every start; it is meant for testing and has no uptime guarantee. Every visitor then shares
+  # one rate-limit bucket: keep ROSTER_SECURITY_TRUSTFORWARDEDHEADERS=false here, since Cloudflare
+  # appends to a client-sent X-Forwarded-For instead of replacing it.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://api:8080
+    depends_on:
+      - api
+
 volumes:
   demo-pgdata:
   caddy-data:

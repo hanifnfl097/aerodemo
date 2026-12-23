@@ -300,6 +300,12 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Uji lokal pengaman ini:**
       - langsung ke API dengan XFF berbeda: tidak ada 429;
       - lewat Caddy dengan XFF palsu: permintaan login ke-11 dibalas 429.
+81. **Rilis v1.0.0 dengan demo publik sesuai permintaan** (keputusan pemilik proyek; menyimpang dari butir PRD 24 "URL publik hidup" dan "reset data malam terjadwal"). Pemilik tidak punya kartu kredit untuk hosting gratis permanen.
+    - **Cara jalan:** demo berjalan dari mesin pemilik lewat Cloudflare quick tunnel (profil `tunnel`), dengan HTTPS dan alamat `*.trycloudflare.com` yang berganti setiap kali dinyalakan.
+    - **Di README:** tertulis "hubungi pemilik untuk tautan".
+    - **Pembatas laju:** `ROSTER_SECURITY_TRUSTFORWARDEDHEADERS` tetap `false`, karena Cloudflare menambahkan ke `X-Forwarded-For` kiriman klien alih-alih menggantinya. Semua pengunjung jadi berbagi satu bucket pembatas laju; untuk demo per sesi, itu cukup.
+    - **Reset:** dilakukan manual lewat endpoint reset.
+    - **Ke depan:** penerapan permanen (profil `https`) tetap terdokumentasi untuk nanti.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

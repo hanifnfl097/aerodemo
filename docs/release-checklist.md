@@ -11,7 +11,9 @@ maintainer (public deploy, pilot review) stay open and say so.
   - Manual run on the release candidate: compose project `crew-roster-m6check` with the real
     solver worker. Every seat except the T7 pairing was filled; T7 was deleted and the period
     published.
-  - _Pending:_ one manual run on the public instance once it is live (see Deployment).
+  - On-demand public instance (2026-12-23, see Deployment): over HTTPS, health is `UP`,
+    Swagger UI opens and `scheduler1` logs in. It runs the same `:main` images as the release
+    candidate above.
 - [x] **Every demo account can log in; T1 to T8 are reproducible in Swagger UI.**
   - `AuthIT` logs in every seeded account (`DemoDataConstants.USERS`).
   - The reproduction steps are in [`docs/demo.md`](demo.md).
@@ -21,11 +23,14 @@ maintainer (public deploy, pilot review) stay open and say so.
 
 ## Quality
 
-- [ ] **CI green on `main`; coverage meets the thresholds; PIT score in the README.**
+- [x] **CI green on `main`; coverage meets the thresholds; PIT score in the README.**
   - Coverage gates: JaCoCo in `./mvnw verify` (roster-rules: 90% lines, 80% branches).
   - PIT: `./mvnw -pl roster-rules -Ppit test-compile org.pitest:pitest-maven:mutationCoverage` gives 86% mutation score and 87% test strength
     (352 mutations). Recorded in the README.
-  - _Pending:_ CI on `main` after the M6 merge.
+  - CI and images on `main` after the M6 merge:
+    [ci](https://github.com/hanifnfl097/aerodemo/actions/runs/51220217446),
+    [images](https://github.com/hanifnfl097/aerodemo/actions/runs/51220217390); green again
+    after PR #14 (arm64 images).
 - [x] **No `TODO` or `FIXME` without an issue number.** `git grep -nE "TODO|FIXME" -- ':!docs/PRD.md'`
   returns nothing.
 - [x] **Trivy and gitleaks clean; Dependabot active.**
@@ -66,17 +71,21 @@ maintainer (public deploy, pilot review) stay open and say so.
 
 ## Deployment
 
-- [ ] **Public URL live, `/actuator/health` green, HTTPS on.**
-  - Prepared: [`docker/compose.demo.yaml`](../docker/compose.demo.yaml),
-    [`.env.demo.example`](../.env.demo.example), [`docs/deploy.md`](deploy.md).
-  - GHCR images are built by [`images.yml`](../.github/workflows/images.yml).
-  - _Pending on the maintainer:_ the deploy itself. Tag `v1.0.0` only after this item is done.
-- [ ] **Nightly data reset scheduled.**
+- [x] **Public URL live, `/actuator/health` green, HTTPS on.** On demand only; this is the
+  maintainer's decision for v1.0.0 (ADR 0002 item 81).
+  - The demo runs from the maintainer's machine behind a Cloudflare quick tunnel (profile `tunnel`
+    in [`docker/compose.demo.yaml`](../docker/compose.demo.yaml)). HTTPS is on, and health was
+    `UP` on 2026-12-23.
+  - The address changes on every start, so the README asks readers to request the link.
+  - A permanent host (profile `https` with Caddy, amd64 or arm64) is documented in
+    [`docs/deploy.md`](deploy.md) for later.
+- [ ] **Nightly data reset scheduled.** Not applicable while the demo runs on demand.
   - [`demo-reset.yml`](../.github/workflows/demo-reset.yml) runs at 02:30 WIB and calls
     `POST /api/v1/admin/demo-data/reset`.
   - The reset endpoint is enabled only by the `demo` profile.
-  - _Pending on the maintainer:_ set the repository secrets `DEMO_BASE_URL` and
-    `DEMO_ADMIN_PASSWORD`. Until then the workflow skips.
+  - The workflow cannot reach a changing tunnel address. Until there is a permanent host, the
+    secrets `DEMO_BASE_URL` and `DEMO_ADMIN_PASSWORD` stay unset and the workflow skips.
+  - Meanwhile, reset by hand as `admin` (Swagger UI, group `ops`).
 - [x] **CORS configurable for the phase 2 frontend.**
   - `ROSTER_CORS_ALLOWED_ORIGINS` (in `.env.demo.example` and `docs/deploy.md`).
   - Covered by `CorsIT`.

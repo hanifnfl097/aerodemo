@@ -4,7 +4,9 @@ Crew Roster Manager adalah backend REST API untuk menyusun, memvalidasi, dan men
 
 > Data seluruhnya fiktif. Ini demo portofolio, **bukan alat operasional maskapai**, dan angka aturannya **belum diverifikasi pilot maupun dicocokkan dengan teks regulasi resmi** (lihat [Aturan](#aturan-yang-diterapkan)).
 
-- **Demo publik:** _URL menyusul setelah penerapan_ (Swagger UI di `/swagger-ui.html`, kata sandi semua akun demo: `AeroDemo-Publik-2027`).
+- **Demo publik:** dijalankan sesuai permintaan dari mesin pemilik lewat Cloudflare Tunnel, jadi alamatnya berganti setiap kali dinyalakan. Hubungi pemilik repo untuk tautannya.
+  - Swagger UI ada di `/swagger-ui.html`; kata sandi semua akun demo: `AeroDemo-Publik-2027`.
+  - Untuk menjalankannya sendiri dengan Docker, ikuti [docs/deploy.md](docs/deploy.md); cukup satu perintah compose.
 - **Kontrak API v1 (beku):** [docs/api/openapi.json](docs/api/openapi.json) dan [docs/api/CONTRACT.md](docs/api/CONTRACT.md).
 - **Spesifikasi:** [docs/PRD.md](docs/PRD.md). **Panduan demo:** [docs/demo.md](docs/demo.md).
 
