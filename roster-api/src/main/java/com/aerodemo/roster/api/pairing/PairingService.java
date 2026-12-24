@@ -339,36 +339,47 @@ public class PairingService {
   // ---- candidates ----
 
   /**
-   * Active crew of the position for the first empty slot of that position (PRD 13.4), each judged
-   * by a dry run of the rule engine. Crew already on the pairing are left out; a full position
-   * gives an empty list. Order (ADR 0002): eligible first; then crew with flight time limits by the
-   * smallest remaining time over the 7-day, calendar month and calendar year windows at the end of
-   * the pairing, with the pairing added, most remaining first; then by employee number.
+   * Active crew of the position for one slot (PRD 13.4), each judged by a dry run of the rule
+   * engine. Without {@code slotNo} the slot is the first empty one and a full position gives an
+   * empty list; with it, a filled slot is judged as replacing its occupant, the same way as an
+   * update of that assignment (ADR 0002 butir 84). Crew already on the pairing are left out. Order
+   * (ADR 0002): eligible first; then crew with flight time limits by the smallest remaining time
+   * over the 7-day, calendar month and calendar year windows at the end of the pairing, with the
+   * pairing added, most remaining first; then by employee number.
    */
   @Transactional(readOnly = true)
-  public List<CandidateResponse> candidates(UUID id, Position position) {
+  public List<CandidateResponse> candidates(UUID id, Position position, Integer slotNo) {
     RosterPairing pairing = pairings.findById(id).orElseThrow(ApiException::notFound);
     AircraftType type = aircraftTypes.findById(pairing.getAircraftTypeId()).orElseThrow();
     int required = type.complementByPosition().getOrDefault(position, 0);
     if (required == 0) {
       throw ApiException.invalid("position", "positionNotInComplement");
     }
+    if (slotNo != null && slotNo > required) {
+      throw ApiException.invalid("slotNo", "slotNoOutOfRange");
+    }
     List<Assignment> assigned = assignments.findByPairingIdOrderByPositionAscSlotNoAsc(id);
-    Set<Integer> taken = new HashSet<>();
+    Map<Integer, UUID> taken = new HashMap<>();
     Set<UUID> onPairing = new HashSet<>();
     for (Assignment a : assigned) {
       onPairing.add(a.getCrewMemberId());
       if (a.getPosition() == position) {
-        taken.add(a.getSlotNo());
+        taken.put(a.getSlotNo(), a.getId());
       }
     }
-    int slot = 1;
-    while (slot <= required && taken.contains(slot)) {
-      slot++;
+    int slot;
+    if (slotNo != null) {
+      slot = slotNo;
+    } else {
+      slot = 1;
+      while (slot <= required && taken.containsKey(slot)) {
+        slot++;
+      }
+      if (slot > required) {
+        return List.of();
+      }
     }
-    if (slot > required) {
-      return List.of();
-    }
+    UUID replaced = taken.get(slot);
     List<CrewMember> crew =
         crewMembers
             .findByStatusAndPositionOrderByEmployeeNoAsc(CrewStatus.ACTIVE, position)
@@ -381,6 +392,7 @@ public class PairingService {
             id,
             position,
             slot,
+            replaced,
             crew.stream().map(CrewMember::getId).toList());
     List<Violation> tops = new ArrayList<>();
     List<Ranked> ranked = new ArrayList<>();

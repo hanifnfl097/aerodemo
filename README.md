@@ -126,8 +126,8 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 Konvensi (PRD 12):
 - Galat selalu berbentuk `{ status, code, message, requestId, timestamp, details?, violations?, currentVersion? }`, dengan pesan berbahasa Indonesia. `violations` memuat pelanggaran aturan beserta penjelasannya (`ASSIGNMENT_REJECTED`, `PAIRING_INVALID`).
 - Satu pelanggaran berbentuk `{ code, severity, ruleId, crew: { id, employeeNo, fullName }, assignmentIds, pairingIds, windowStart, windowEnd, actual, limit, unit, message }`. `actual` dan `limit` berupa jam desimal bila `unit` = `HOURS`; bagian yang kosong tidak dikirim.
-- `POST /assignments` dan `PUT /assignments/{id}` yang lolos membalas `warnings[]` berisi pelanggaran `WARNING`. `GET /pairings/{id}/candidates` mengisi `eligible`, `errorCount`, `warningCount`, dan `topViolation` dari dry-run rule engine. Urutannya: yang layak dulu, lalu kokpit menurut sisa batas jam terkecil (7 hari, bulan, tahun) dari yang terbanyak, lalu `employeeNo`.
-- Daftar memakai `?page=0&size=20&sort=kolom,asc`, dengan `size` maksimal 200.
+- `POST /assignments` dan `PUT /assignments/{id}` yang lolos membalas `warnings[]` berisi pelanggaran `WARNING`. `GET /pairings/{id}/candidates` mengisi `eligible`, `errorCount`, `warningCount`, dan `topViolation` dari dry-run rule engine. Urutannya: yang layak dulu, lalu kokpit menurut sisa batas jam terkecil (7 hari, bulan, tahun) dari yang terbanyak, lalu `employeeNo`. Tanpa `slotNo` kandidat dihitung untuk slot kosong pertama; dengan `slotNo` (sejak v1.2.0) untuk slot itu, dan pada slot terisi setiap kandidat dinilai sebagai pengganti penghuninya.
+- Daftar memakai `?page=0&size=20&sort=kolom,asc`, dengan `size` maksimal 200. Jejak audit hanya bisa diurutkan menurut `occurredAt` (bawaan terbaru dulu).
 - Setiap sumber daya yang bisa diubah mengirim `ETag: "<version>"`. PUT, PATCH, dan DELETE wajib menyertakan `If-Match: "<version>"`; tanpa header dibalas 428, versi basi dibalas 409.
 - Header `X-Request-Id` diteruskan atau dibuat, lalu dikembalikan di respons.
 - Body lebih dari 1 MB dibalas 413 `PAYLOAD_TOO_LARGE`.

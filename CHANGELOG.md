@@ -3,6 +3,20 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
 rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
 
+## [1.2.0]
+
+### Ditambahkan
+
+- `GET /pairings/{id}/candidates?slotNo=`: kandidat untuk slot tertentu. Pada slot terisi, setiap
+  kandidat dinilai sebagai pengganti penghuninya, sama dengan `PUT /assignments/{id}`.
+
+### Diperbaiki
+
+- `GET /audit-events` menolak setiap nilai `sort` walau kontrak mendeklarasikannya. Kini
+  `sort=occurredAt,asc|desc` diterima; bawaan tetap terbaru dulu.
+
+Alasan: pertanyaan kontrak frontend butir 5 dan 7 (ADR 0002 butir 84 dan 85).
+
 ## [1.1.0]
 
 ### Ditambahkan

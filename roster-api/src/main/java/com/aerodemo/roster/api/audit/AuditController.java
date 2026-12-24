@@ -64,7 +64,8 @@ class AuditController {
   @Operation(
       summary = "Daftar kejadian audit",
       description =
-          "Terbaru dulu; urutan tidak bisa diubah. since eksklusif, from/to = [from, to)."
+          "Urutan: sort=occurredAt,desc (bawaan, terbaru dulu) atau occurredAt,asc (sejak"
+              + " v1.2.0); kolom lain 400. since eksklusif, from/to = [from, to)."
               + " before/after hanya ada di detail.")
   @ErrorResponses({ErrorCode.FORBIDDEN, ErrorCode.VALIDATION_FAILED, ErrorCode.MALFORMED_REQUEST})
   @Transactional(readOnly = true)
@@ -82,7 +83,10 @@ class AuditController {
     if (from != null && to != null && to.isBefore(from)) {
       throw ApiException.invalid("to", "toBeforeFrom");
     }
-    Pageable pageable = page.toPageable(Map.of(), Sort.unsorted());
+    Pageable pageable =
+        page.toPageable(
+            Map.of("occurredAt", "occurredAt"), Sort.by(Sort.Direction.DESC, "occurredAt"));
+    Sort.Order order = pageable.getSort().getOrderFor("occurredAt");
     Filter filter =
         new Filter(
             periodId,
@@ -94,7 +98,11 @@ class AuditController {
             from,
             to);
     return PageResponse.of(
-        store.search(filter, pageable.getPageNumber(), pageable.getPageSize()),
+        store.search(
+            filter,
+            pageable.getPageNumber(),
+            pageable.getPageSize(),
+            order == null ? Sort.Direction.DESC : order.getDirection()),
         row -> toResponse(row, false));
   }
 

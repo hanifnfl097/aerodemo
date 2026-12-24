@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -86,13 +87,28 @@ class JdbcStoresIT {
     UUID newest = record("ASSIGNMENT_DELETED", UUID.randomUUID(), null, T0.plusSeconds(120));
 
     Page<AuditEventRow> all =
-        audit.search(new Filter(null, null, null, null, null, null, null, null), 0, 2);
+        audit.search(
+            new Filter(null, null, null, null, null, null, null, null), 0, 2, Sort.Direction.DESC);
     assertThat(all.getTotalElements()).isEqualTo(3);
     assertThat(all.getContent()).extracting(AuditEventRow::id).containsExactly(newest, middle);
+    assertThat(
+            audit
+                .search(
+                    new Filter(null, null, null, null, null, null, null, null),
+                    0,
+                    2,
+                    Sort.Direction.ASC)
+                .getContent())
+        .extracting(AuditEventRow::id)
+        .containsExactly(oldest, middle);
 
     assertThat(
             audit
-                .search(new Filter(period, null, null, null, null, null, null, null), 0, 20)
+                .search(
+                    new Filter(period, null, null, null, null, null, null, null),
+                    0,
+                    20,
+                    Sort.Direction.DESC)
                 .getContent())
         .extracting(AuditEventRow::id)
         .containsExactly(middle, oldest);
@@ -109,21 +125,29 @@ class JdbcStoresIT {
                         null,
                         null),
                     0,
-                    20)
+                    20,
+                    Sort.Direction.DESC)
                 .getContent())
         .extracting(AuditEventRow::id)
         .containsExactly(oldest);
     // since is exclusive; [from, to) for instants.
     assertThat(
             audit
-                .search(new Filter(null, null, null, null, null, T0, null, null), 0, 20)
+                .search(
+                    new Filter(null, null, null, null, null, T0, null, null),
+                    0,
+                    20,
+                    Sort.Direction.DESC)
                 .getContent())
         .extracting(AuditEventRow::id)
         .containsExactly(newest, middle);
     assertThat(
             audit
                 .search(
-                    new Filter(null, null, null, null, null, null, T0, T0.plusSeconds(120)), 0, 20)
+                    new Filter(null, null, null, null, null, null, T0, T0.plusSeconds(120)),
+                    0,
+                    20,
+                    Sort.Direction.DESC)
                 .getContent())
         .extracting(AuditEventRow::id)
         .containsExactly(middle, oldest);

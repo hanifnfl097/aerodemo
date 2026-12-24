@@ -37,10 +37,17 @@ public interface RuleValidationPort {
   /**
    * Dry runs of each crew member taking one slot, on one snapshot (PRD 13.4 candidates).
    *
+   * @param replacedAssignmentId the slot's current assignment, which each crew member replaces as
+   *     in an update of that assignment; null for an empty slot
    * @return one check per crew member, in the given order
    */
   List<CandidateCheck> candidates(
-      UUID periodId, UUID pairingId, Position position, int slotNo, List<UUID> crewIds);
+      UUID periodId,
+      UUID pairingId,
+      Position position,
+      int slotNo,
+      UUID replacedAssignmentId,
+      List<UUID> crewIds);
 
   record ProposedAssignment(
       UUID assignmentId, UUID pairingId, UUID crewMemberId, Position position, int slotNo) {}

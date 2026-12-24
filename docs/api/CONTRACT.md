@@ -188,7 +188,7 @@ lengkap per operasi, beserta contoh request dan respons, ada di `openapi.json` d
 | POST | `/pairings` | A, S | Membuat pairing | 201 |  | `DUPLICATE_RESOURCE`, `PAIRING_INVALID`, `PERIOD_NOT_EDITABLE` |
 | GET | `/pairings/{id}` | A, S, C | Detail pairing | 200 |  |  |
 | DELETE | `/pairings/{id}` | A, S | Menghapus pairing | 204 | `If-Match` | `PERIOD_NOT_EDITABLE` |
-| GET | `/pairings/{id}/candidates` | S | Kandidat kru untuk slot kosong pertama | 200 |  |  |
+| GET | `/pairings/{id}/candidates` | S | Kandidat kru untuk slot kosong pertama atau slot tertentu | 200 |  |  |
 | PUT | `/pairings/{id}/legs` | A, S | Mengganti seluruh leg pairing | 200 | `If-Match` | `DUPLICATE_RESOURCE`, `PAIRING_INVALID`, `PERIOD_NOT_EDITABLE` |
 
 ### `assignments`: Penugasan kru ke slot pairing
@@ -280,6 +280,19 @@ dari kontrak.
 ## 7. Perubahan sesudah beku
 
 Semua perubahan di bawah aditif (aturan 1) dan lolos `oasdiff breaking`.
+
+### v1.2.0
+
+Menjawab dua pertanyaan kontrak dari frontend (ADR 0002 butir 84 dan 85):
+
+- `GET /pairings/{id}/candidates?slotNo=` (opsional, 1 sampai jumlah komplemen posisi itu; di luar
+  itu 400 `VALIDATION_FAILED` dengan `field: slotNo`). Tanpa `slotNo` perilakunya tetap: slot
+  kosong pertama, daftar kosong bila posisi penuh. Dengan `slotNo` pada slot terisi, setiap
+  kandidat dinilai sebagai pengganti penghuninya, sama dengan `PUT /assignments/{id}`; penghuni dan
+  kru lain di pairing tidak ikut didaftar. Bentuk `CandidateResponse` tidak berubah.
+- `GET /audit-events` kini menerima `sort=occurredAt,desc` (bawaan, terbaru dulu) dan
+  `sort=occurredAt,asc`. Kolom lain tetap 400 `VALIDATION_FAILED` dengan `field: sort`. Sebelumnya
+  setiap nilai `sort` ditolak, walau parameternya dideklarasikan.
 
 ### v1.1.0
 

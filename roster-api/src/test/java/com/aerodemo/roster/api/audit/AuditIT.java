@@ -66,6 +66,37 @@ class AuditIT extends RosterFixtures {
         .andExpect(status().isNotFound());
   }
 
+  /** v1.2.0 (ADR 0002 butir 85): sort accepts occurredAt in both directions, nothing else. */
+  @Test
+  void listSortsByOccurredAtOnly() throws Exception {
+    UUID first =
+        UUID.fromString(read(assign(pairingId("P2701-T1-1"), "AD-1003", "CAPTAIN", 1), "$.id"));
+    clock.advance(Duration.ofMinutes(5));
+    UUID second =
+        UUID.fromString(read(assign(pairingId("P2701-T1-2"), "AD-1003", "CAPTAIN", 1), "$.id"));
+    String base = "/api/v1/audit-events?periodId=" + periodId();
+
+    mockMvc
+        .perform(as(SCHEDULER, get(base + "&sort=occurredAt,asc")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].entityId").value(first.toString()))
+        .andExpect(jsonPath("$.content[1].entityId").value(second.toString()));
+    for (String sort : new String[] {"&sort=occurredAt,desc", "&sort=occurredAt", ""}) {
+      mockMvc
+          .perform(as(SCHEDULER, get(base + sort)))
+          .andExpect(status().isOk())
+          .andExpect(
+              jsonPath("$.content[0].entityId")
+                  .value(sort.equals("&sort=occurredAt") ? first.toString() : second.toString()));
+    }
+    for (String sort : new String[] {"action", "occurredAt,up", "id,desc"}) {
+      mockMvc
+          .perform(as(SCHEDULER, get(base + "&sort=" + sort)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.details[0].field").value("sort"));
+    }
+  }
+
   @Test
   void requestIdOfTheWriteIsRecorded() throws Exception {
     MvcResult result =
