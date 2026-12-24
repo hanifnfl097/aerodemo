@@ -93,19 +93,27 @@ class EngineRuleValidation implements RuleValidationPort {
 
   @Override
   public List<CandidateCheck> candidates(
-      UUID periodId, UUID pairingId, Position position, int slotNo, List<UUID> crewIds) {
+      UUID periodId,
+      UUID pairingId,
+      Position position,
+      int slotNo,
+      UUID replacedAssignmentId,
+      List<UUID> crewIds) {
     if (crewIds.isEmpty()) {
       return List.of();
     }
     RosterSnapshot snapshot =
         loader.load(periodId, Set.copyOf(crewIds), Set.of(pairingId), settings.zone());
     Pairing pairing = snapshot.pairings().get(pairingId);
+    // Same as validate() for an update: the replaced assignment leaves the snapshot.
+    List<UUID> replaced = replacedAssignmentId == null ? List.of() : List.of(replacedAssignmentId);
     List<CandidateCheck> checks = new ArrayList<>(crewIds.size());
     for (UUID crewId : crewIds) {
       Set<UUID> scope = Set.of(crewId);
       RosterSnapshot changed =
           snapshot.with(
-              List.of(new Assignment(null, pairingId, crewId, position, slotNo)), List.of());
+              List.of(new Assignment(replacedAssignmentId, pairingId, crewId, position, slotNo)),
+              replaced);
       List<Violation> violations =
           settings
               .engine()

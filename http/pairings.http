@@ -34,8 +34,12 @@ DELETE {{baseUrl}}/api/v1/pairings/{{id}}
 Authorization: Bearer {{accessToken}}
 If-Match: "{{version}}"
 
-### Kandidat kru untuk slot kosong pertama (peran: SCHEDULER)
+### Kandidat kru untuk slot kosong pertama atau slot tertentu (peran: SCHEDULER)
 GET {{baseUrl}}/api/v1/pairings/{{id}}/candidates?position={{position}}
+Authorization: Bearer {{accessToken}}
+
+### Kandidat pengganti untuk slot 1 yang sudah terisi, sejak v1.2.0 (peran: SCHEDULER)
+GET {{baseUrl}}/api/v1/pairings/{{id}}/candidates?position={{position}}&slotNo=1
 Authorization: Bearer {{accessToken}}
 
 ### Mengganti seluruh leg pairing (peran: ADMIN, SCHEDULER)

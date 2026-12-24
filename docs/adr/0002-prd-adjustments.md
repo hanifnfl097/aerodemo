@@ -313,6 +313,10 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
 83. **`GET /me/swap-options` melonggarkan butir PRD 14 "kru lain = 404" secara sempit.** Kru melihat rekan aktif berposisi sama, hanya nomor, nama, kode pairing, dan rentang waktu penugasan di periode `PUBLISHED` yang sama. Kredensial, batas jam, absensi, dan periode lain tetap tertutup.
     - Penugasan rekan yang berangkat kurang dari `roster.swap.min-notice` lagi tidak ditawarkan, karena `POST /swap-requests` pasti menolaknya.
     - Endpoint ini tidak menjalankan aturan. Kelayakan tetap diputuskan `POST /swap-requests` (`SWAP_ILLEGAL`), sehingga satu permintaan tidak memicu dry-run untuk setiap rekan.
+84. **Kandidat untuk slot terisi (v1.2.0).** PRD 13.4 hanya menyebut kandidat untuk slot kosong, sehingga dialog Ganti di frontend tidak punya petunjuk kelayakan. `GET /pairings/{id}/candidates` mendapat parameter opsional `slotNo`.
+    - Pada slot terisi, dry-run memakai cara `PUT /assignments/{id}`: penugasan penghuni dikeluarkan dari snapshot dan diganti kandidat (`RuleValidationPort.candidates` menerima `replacedAssignmentId`). Hasilnya sama dengan putusan `PUT` untuk kru itu, dan dijaga `PairingIT`.
+    - Tanpa `slotNo` perilakunya tidak berubah, jadi klien lama aman. `slotNo` di luar 1 sampai jumlah komplemen dibalas 400, bukan daftar kosong, supaya salah ketik tidak terlihat seperti "tidak ada kandidat".
+85. **Urutan audit bisa dibalik (v1.2.0).** `GET /audit-events` mendeklarasikan `sort` lewat `PageQuery` bersama, tetapi daftar kolom yang boleh kosong, sehingga setiap nilai ditolak. Parameter tidak dihapus karena kontrak hanya boleh bertambah. Kini hanya `occurredAt` (asc atau desc) yang diterima; bawaan tetap terbaru dulu. Arah urutan masuk ke SQL sebagai kata kunci tetap, bukan teks dari permintaan.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

@@ -6,6 +6,10 @@
 GET {{baseUrl}}/api/v1/audit-events
 Authorization: Bearer {{accessToken}}
 
+### Daftar kejadian audit, terlama dulu, sejak v1.2.0 (peran: ADMIN, SCHEDULER)
+GET {{baseUrl}}/api/v1/audit-events?sort=occurredAt,asc
+Authorization: Bearer {{accessToken}}
+
 ### Detail kejadian audit beserta before dan after (peran: ADMIN, SCHEDULER)
 GET {{baseUrl}}/api/v1/audit-events/{{id}}
 Authorization: Bearer {{accessToken}}

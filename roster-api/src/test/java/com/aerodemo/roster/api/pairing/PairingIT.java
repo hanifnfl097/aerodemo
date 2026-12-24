@@ -408,6 +408,86 @@ class PairingIT extends RosterFixtures {
         .andExpect(status().isNotFound());
   }
 
+  /**
+   * v1.2.0 (ADR 0002 butir 84): with slotNo on a filled slot every candidate is judged as the
+   * occupant's replacement, and the verdict matches PUT /assignments/{id} for the same crew.
+   */
+  @Test
+  void candidatesForAFilledSlotJudgeTheReplacementLikeTheUpdate() throws Exception {
+    UUID pairing = pairingId("P2701-T6-A");
+    UUID occupied = UUID.fromString(read(assign(pairing, "AD-1003", "CAPTAIN", 1), "$.id"));
+    // T6-B overlaps T6-A, so its captain cannot take T6-A as well.
+    assign(pairingId("P2701-T6-B"), "AD-1004", "CAPTAIN", 1);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                as(
+                    SCHEDULER,
+                    get("/api/v1/pairings/" + pairing + "/candidates?position=CAPTAIN&slotNo=1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThan(1)))
+            .andExpect(jsonPath("$[0].eligible").value(true))
+            .andExpect(jsonPath("$[?(@.employeeNo == 'AD-1003')]").isEmpty())
+            .andExpect(jsonPath("$[?(@.employeeNo == 'AD-1004')].eligible").value(false))
+            .andExpect(
+                jsonPath("$[?(@.employeeNo == 'AD-1004')].topViolation.code")
+                    .value("ASSIGNMENT_OVERLAP"))
+            .andReturn();
+    String firstEligible = read(result, "$[0].employeeNo");
+
+    mockMvc
+        .perform(
+            withJson(
+                    as(SCHEDULER, put("/api/v1/assignments/" + occupied)),
+                    Map.of("crewMemberId", crewId("AD-1004")))
+                .header(HttpHeaders.IF_MATCH, "\"0\""))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(
+            jsonPath("$.violations[*].code")
+                .value(org.hamcrest.Matchers.hasItem("ASSIGNMENT_OVERLAP")));
+    mockMvc
+        .perform(
+            withJson(
+                    as(SCHEDULER, put("/api/v1/assignments/" + occupied)),
+                    Map.of("crewMemberId", crewId(firstEligible)))
+                .header(HttpHeaders.IF_MATCH, "\"0\""))
+        .andExpect(status().isOk());
+  }
+
+  /** Without slotNo a full position still lists none; slotNo outside 1..complement is rejected. */
+  @Test
+  void candidatesSlotNoIsOptionalAndBounded() throws Exception {
+    UUID pairing = pairingId("P2701-T1-1");
+    assign(pairing, "AD-1003", "CAPTAIN", 1);
+    mockMvc
+        .perform(as(SCHEDULER, get("/api/v1/pairings/" + pairing + "/candidates?position=CAPTAIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(0));
+    // An empty slot named explicitly behaves like the first empty slot.
+    mockMvc
+        .perform(
+            as(
+                SCHEDULER,
+                get("/api/v1/pairings/" + pairing + "/candidates?position=FIRST_OFFICER&slotNo=1")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].employeeNo").value("AD-1007"));
+    for (String slot : List.of("0", "2")) {
+      mockMvc
+          .perform(
+              as(
+                  SCHEDULER,
+                  get(
+                      "/api/v1/pairings/"
+                          + pairing
+                          + "/candidates?position=CAPTAIN&slotNo="
+                          + slot)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+          .andExpect(jsonPath("$.details[0].field").value("slotNo"));
+    }
+  }
+
   private ResultActions expectPairingInvalid(List<Map<String, Object>> legs) throws Exception {
     return mockMvc
         .perform(withJson(as(SCHEDULER, post("/api/v1/pairings")), pairingBody("ZP-1", legs)))

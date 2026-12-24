@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -150,12 +151,14 @@ class PairingController {
   @GetMapping("/{id}/candidates")
   @PreAuthorize("hasRole('SCHEDULER')")
   @Operation(
-      summary = "Kandidat kru untuk slot kosong pertama",
+      summary = "Kandidat kru untuk slot kosong pertama atau slot tertentu",
       description =
           "Kru aktif berposisi itu yang belum ada di pairing, dengan hasil validasi dry-run."
+              + " Tanpa slotNo: slot kosong pertama, daftar kosong bila posisi itu sudah penuh."
+              + " Dengan slotNo (sejak v1.2.0): slot itu; bila terisi, setiap kandidat dinilai"
+              + " sebagai pengganti penghuninya, sama dengan PUT /assignments/{id}."
               + " Urutan: layak dulu; lalu kru kokpit menurut sisa batas jam terkecil (7 hari,"
-              + " bulan, tahun) sesudah pairing ditambahkan, dari yang terbanyak; lalu employeeNo."
-              + " Daftar kosong bila posisi itu sudah penuh.")
+              + " bulan, tahun) sesudah pairing ditambahkan, dari yang terbanyak; lalu employeeNo.")
   @ErrorResponses({
     ErrorCode.FORBIDDEN,
     ErrorCode.NOT_FOUND,
@@ -163,7 +166,12 @@ class PairingController {
     ErrorCode.MALFORMED_REQUEST
   })
   List<CandidateResponse> candidates(
-      @PathVariable UUID id, @Parameter(required = true) @RequestParam Position position) {
-    return service.candidates(id, position);
+      @PathVariable UUID id,
+      @Parameter(required = true) @RequestParam Position position,
+      @Parameter(description = "Nomor slot, 1 sampai jumlah komplemen posisi itu (sejak v1.2.0)")
+          @RequestParam(required = false)
+          @Min(1)
+          Integer slotNo) {
+    return service.candidates(id, position, slotNo);
   }
 }

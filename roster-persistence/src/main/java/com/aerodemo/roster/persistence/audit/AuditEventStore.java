@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -108,8 +109,13 @@ public class AuditEventStore {
     return rows.stream().findFirst();
   }
 
-  /** Newest first, ties broken by id so pages are stable. */
-  public Page<AuditEventRow> search(Filter filter, int page, int size) {
+  /**
+   * Ordered by occurrence in the given direction, ties broken by id in the same direction so pages
+   * are stable.
+   */
+  public Page<AuditEventRow> search(Filter filter, int page, int size, Sort.Direction direction) {
+    // Fixed SQL keywords only: the direction never reaches the query as free text.
+    String dir = direction == Sort.Direction.ASC ? "asc" : "desc";
     List<String> where = new ArrayList<>();
     MapSqlParameterSource params = new MapSqlParameterSource();
     if (filter.periodId() != null) {
@@ -154,7 +160,11 @@ public class AuditEventStore {
                 + COLUMNS
                 + " from audit_events"
                 + condition
-                + " order by occurred_at desc, id desc limit :limit offset :offset",
+                + " order by occurred_at "
+                + dir
+                + ", id "
+                + dir
+                + " limit :limit offset :offset",
             params,
             AuditEventStore::row);
     return new PageImpl<>(rows, PageRequest.of(page, size), total == null ? 0 : total);
