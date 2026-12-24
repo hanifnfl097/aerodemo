@@ -99,6 +99,14 @@ class SwapIT extends RosterFixtures {
             .andExpect(jsonPath("$.status").value("PENDING_PEER"))
             .andExpect(jsonPath("$.requesterCrewMemberId").value(crewId("AD-1003").toString()))
             .andExpect(jsonPath("$.validationSnapshot.atRequest.errors").value(0))
+            // v1.1.0: who and what, so that crew can read the request without other endpoints.
+            .andExpect(jsonPath("$.requester.employeeNo").value("AD-1003"))
+            .andExpect(jsonPath("$.target.crewMemberId").value(crewId("AD-1001").toString()))
+            .andExpect(jsonPath("$.target.fullName").isNotEmpty())
+            .andExpect(jsonPath("$.requesterAssignment.assignmentId").value(requested.toString()))
+            .andExpect(jsonPath("$.requesterAssignment.pairingCode").value("P2701-T6-A"))
+            .andExpect(jsonPath("$.requesterAssignment.position").value("CAPTAIN"))
+            .andExpect(jsonPath("$.counterAssignment.pairingCode").value("P2701-T6-B"))
             .andReturn();
     UUID id = UUID.fromString(read(created, "$.id"));
     Instant firstDeparture =
@@ -153,8 +161,15 @@ class SwapIT extends RosterFixtures {
     mockMvc
         .perform(as(CREW, get(PATH)))
         .andExpect(jsonPath("$.content.length()").value(1))
-        .andExpect(jsonPath("$.content[0].status").value("APPROVED"));
-    mockMvc.perform(as(CREW, get(PATH + "/" + id))).andExpect(status().isOk());
+        .andExpect(jsonPath("$.content[0].status").value("APPROVED"))
+        .andExpect(jsonPath("$.content[0].requester.employeeNo").value("AD-1003"))
+        .andExpect(jsonPath("$.content[0].target.employeeNo").value("AD-1001"))
+        .andExpect(jsonPath("$.content[0].requesterAssignment.pairingCode").value("P2701-T1-5"))
+        .andExpect(jsonPath("$.content[0].counterAssignment").isEmpty());
+    mockMvc
+        .perform(as(TARGET, get(PATH + "/" + id)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requester.employeeNo").value("AD-1003"));
   }
 
   @Test

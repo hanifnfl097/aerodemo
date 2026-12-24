@@ -233,6 +233,7 @@ lengkap per operasi, beserta contoh request dan respons, ada di `openapi.json` d
 | POST | `/swap-requests/{id}/cancel` | C | Pemohon membatalkan tukar jadwal | 200 | `If-Match` | `STATE_TRANSITION_INVALID` |
 | POST | `/swap-requests/{id}/decline` | C | Target menolak tukar jadwal | 200 | `If-Match` | `STATE_TRANSITION_INVALID` |
 | POST | `/swap-requests/{id}/reject` | S | Scheduler menolak tukar jadwal | 200 | `If-Match` | `STATE_TRANSITION_INVALID` |
+| GET | `/me/swap-options` | C | Pilihan tukar jadwal untuk satu penugasan sendiri (v1.1.0) | 200 |  | `PERIOD_NOT_EDITABLE` |
 
 ### `solver`: Solver roster otomatis (CP-SAT)
 
@@ -262,7 +263,7 @@ lengkap per operasi, beserta contoh request dan respons, ada di `openapi.json` d
 
 ## 6. Alat bantu
 
-Keduanya dibuat dari `openapi.json`, sehingga memuat 83 operasi yang sama dengan contoh body
+Keduanya dibuat dari `openapi.json`, sehingga memuat 84 operasi yang sama dengan contoh body
 dari kontrak.
 
 - `postman/crew-roster.postman_collection.json`: koleksi Postman v2.1, satu folder per tag. Isi
@@ -275,3 +276,21 @@ dari kontrak.
   ```json
   { "local": { "password": "<ROSTER_DEMO_PASSWORD>" } }
   ```
+
+## 7. Perubahan sesudah beku
+
+Semua perubahan di bawah aditif (aturan 1) dan lolos `oasdiff breaking`.
+
+### v1.1.0
+
+Agar kru bisa mengajukan tukar jadwal dari antarmuka (ADR 0002 butir 82 dan 83):
+
+- `ScheduleItem.assignmentId`: penugasan kru pada item jadwal, dipakai sebagai
+  `requesterAssignmentId`.
+- `GET /me/swap-options?assignmentId=` (C): rekan aktif berposisi sama beserta penugasan mereka di
+  periode yang sama yang berangkat paling cepat `roster.swap.min-notice` lagi, dan
+  `minNoticeOk` untuk penugasan itu. Hanya penugasan sendiri (lainnya 404) pada periode
+  `PUBLISHED` (selainnya 409 `PERIOD_NOT_EDITABLE`). Aturan tidak dijalankan di sini.
+- `SwapRequestResponse`: `requester` dan `target` (`crewMemberId`, `employeeNo`, `fullName`),
+  serta `requesterAssignment` dan `counterAssignment` (`assignmentId`, `pairingId`,
+  `pairingCode`, `position`, `spanStart`, `spanEnd`).

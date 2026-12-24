@@ -167,7 +167,7 @@ public class ScheduleService {
                             .toList()))
             .toList();
     return new ScheduleItem(
-        pairing.id(), pairing.code(), periodOf.get(pairing.id()), a.position(), duties);
+        a.id(), pairing.id(), pairing.code(), periodOf.get(pairing.id()), a.position(), duties);
   }
 
   /**

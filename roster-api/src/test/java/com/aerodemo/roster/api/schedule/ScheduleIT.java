@@ -75,7 +75,14 @@ class ScheduleIT extends RosterFixtures {
     Map<String, Object> item = JsonPath.read(body, "$.items[0]");
     String code = (String) item.get("pairingCode");
 
+    UUID assignment =
+        jdbc.queryForObject(
+            "select id from assignments where pairing_id = ? and crew_member_id = ?",
+            UUID.class,
+            pairingId(code),
+            crewId("AD-1003"));
     assertThat(item)
+        .containsEntry("assignmentId", assignment.toString())
         .containsEntry("pairingId", pairingId(code).toString())
         .containsEntry("periodId", periodId().toString())
         .containsEntry("position", "CAPTAIN");

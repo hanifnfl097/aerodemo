@@ -17,7 +17,12 @@ import com.aerodemo.roster.api.notification.NotificationService;
 import com.aerodemo.roster.api.period.RosterLocks;
 import com.aerodemo.roster.api.swap.SwapDtos.ApproveRequest;
 import com.aerodemo.roster.api.swap.SwapDtos.RejectRequest;
+import com.aerodemo.roster.api.swap.SwapDtos.SwapAssignmentSummary;
 import com.aerodemo.roster.api.swap.SwapDtos.SwapCreateRequest;
+import com.aerodemo.roster.api.swap.SwapDtos.SwapOptionAssignment;
+import com.aerodemo.roster.api.swap.SwapDtos.SwapOptionCandidate;
+import com.aerodemo.roster.api.swap.SwapDtos.SwapOptionsResponse;
+import com.aerodemo.roster.api.swap.SwapDtos.SwapParty;
 import com.aerodemo.roster.api.swap.SwapDtos.SwapResponse;
 import com.aerodemo.roster.api.validation.RuleValidationPort;
 import com.aerodemo.roster.api.validation.RuleValidationPort.ProposedAssignment;
@@ -29,22 +34,28 @@ import com.aerodemo.roster.persistence.crew.CrewStatus;
 import com.aerodemo.roster.persistence.request.SwapRequest;
 import com.aerodemo.roster.persistence.request.SwapRequestRepository;
 import com.aerodemo.roster.persistence.request.SwapStatus;
+import com.aerodemo.roster.persistence.roster.PairingStatus;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.persistence.roster.RosterPairing;
 import com.aerodemo.roster.persistence.roster.RosterPairingRepository;
 import com.aerodemo.roster.persistence.roster.RosterPeriod;
+import com.aerodemo.roster.persistence.roster.RosterPeriodRepository;
 import com.aerodemo.roster.rules.Severity;
 import com.aerodemo.roster.rules.Violation;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -86,6 +97,7 @@ public class SwapService {
   private final AssignmentRepository assignments;
   private final CrewMemberRepository crewMembers;
   private final RosterPairingRepository pairings;
+  private final RosterPeriodRepository periods;
   private final RosterLocks locks;
   private final RuleValidationPort rules;
   private final ViolationViews violationViews;
@@ -102,6 +114,7 @@ public class SwapService {
       AssignmentRepository assignments,
       CrewMemberRepository crewMembers,
       RosterPairingRepository pairings,
+      RosterPeriodRepository periods,
       RosterLocks locks,
       RuleValidationPort rules,
       ViolationViews violationViews,
@@ -116,6 +129,7 @@ public class SwapService {
     this.assignments = assignments;
     this.crewMembers = crewMembers;
     this.pairings = pairings;
+    this.periods = periods;
     this.locks = locks;
     this.rules = rules;
     this.violationViews = violationViews;
@@ -212,7 +226,11 @@ public class SwapService {
       throw e;
     }
     audit.record(
-        AuditAction.SWAP_REQUESTED, saved.getId(), requestedPeriod(requested), null, view(saved));
+        AuditAction.SWAP_REQUESTED,
+        saved.getId(),
+        requestedPeriod(requested),
+        null,
+        response(saved, null, null, null, null));
     notifications.swapRequestedToTarget(
         target.getId(), pairingOf(requested), requested.getPosition(), saved.getId());
     return view(saved);
@@ -237,9 +255,77 @@ public class SwapService {
     if (status != null) {
       spec = spec.and((root, q, cb) -> cb.equal(root.get("status"), status));
     }
-    return PageResponse.of(
-        swaps.findAll(spec, page.toPageable(SORTS, Sort.by(Sort.Direction.DESC, "createdAt"))),
-        this::view);
+    var found =
+        swaps.findAll(spec, page.toPageable(SORTS, Sort.by(Sort.Direction.DESC, "createdAt")));
+    Map<UUID, SwapResponse> byId =
+        views(found.getContent()).stream()
+            .collect(Collectors.toMap(SwapResponse::id, Function.identity()));
+    return PageResponse.of(found, s -> byId.get(s.getId()));
+  }
+
+  /**
+   * What the caller may choose from when asking to swap one of their assignments (v1.1.0): active
+   * colleagues of the same position, with their assignments in the same period that depart late
+   * enough to be taken in return. Only own assignments in a PUBLISHED period; no rule is evaluated.
+   */
+  @Transactional(readOnly = true)
+  public SwapOptionsResponse options(UUID assignmentId) {
+    UUID me = CurrentUser.get().crewMemberId();
+    Assignment own =
+        assignments
+            .findById(assignmentId)
+            .filter(a -> a.getCrewMemberId().equals(me))
+            .orElseThrow(ApiException::notFound);
+    RosterPairing pairing = pairingOf(own);
+    RosterPeriod period = periods.findById(pairing.getRosterPeriodId()).orElseThrow();
+    if (period.getStatus() != PeriodStatus.PUBLISHED) {
+      throw ApiException.periodNotEditable();
+    }
+    Instant earliest = clock.instant().plus(properties.swap().minNotice());
+    List<CrewMember> colleagues =
+        crewMembers
+            .findByStatusAndPositionOrderByEmployeeNoAsc(CrewStatus.ACTIVE, own.getPosition())
+            .stream()
+            .filter(c -> !c.getId().equals(me))
+            .toList();
+    Set<UUID> colleagueIds = colleagues.stream().map(CrewMember::getId).collect(Collectors.toSet());
+    Map<UUID, RosterPairing> activePairings =
+        byId(
+            pairings.findAllById(pairings.findIdsByRosterPeriodId(period.getId())).stream()
+                .filter(p -> p.getStatus() == PairingStatus.ACTIVE)
+                .toList(),
+            RosterPairing::getId);
+    Map<UUID, List<SwapOptionAssignment>> takeable =
+        assignments.findByPairingIdIn(activePairings.keySet()).stream()
+            .filter(a -> colleagueIds.contains(a.getCrewMemberId()))
+            .filter(a -> a.getPosition() == own.getPosition())
+            .filter(a -> !a.getSpanStart().isBefore(earliest))
+            .sorted((x, y) -> x.getSpanStart().compareTo(y.getSpanStart()))
+            .collect(
+                Collectors.groupingBy(
+                    Assignment::getCrewMemberId,
+                    Collectors.mapping(
+                        a ->
+                            new SwapOptionAssignment(
+                                a.getId(),
+                                a.getPairingId(),
+                                activePairings.get(a.getPairingId()).getCode(),
+                                a.getSpanStart(),
+                                a.getSpanEnd()),
+                        Collectors.toList())));
+    return new SwapOptionsResponse(
+        own.getId(),
+        own.getPosition(),
+        !own.getSpanStart().isBefore(earliest),
+        colleagues.stream()
+            .map(
+                c ->
+                    new SwapOptionCandidate(
+                        c.getId(),
+                        c.getEmployeeNo(),
+                        c.getFullName(),
+                        takeable.getOrDefault(c.getId(), List.of())))
+            .toList());
   }
 
   @Transactional(readOnly = true)
@@ -576,6 +662,70 @@ public class SwapService {
   }
 
   private SwapResponse view(SwapRequest s) {
+    return views(List.of(s)).get(0);
+  }
+
+  /** Responses with parties and assignment summaries, in three batch loads (v1.1.0). */
+  private List<SwapResponse> views(List<SwapRequest> list) {
+    Set<UUID> crewIds = new HashSet<>();
+    Set<UUID> assignmentIds = new HashSet<>();
+    for (SwapRequest s : list) {
+      crewIds.add(s.getRequesterCrewMemberId());
+      crewIds.add(s.getTargetCrewMemberId());
+      assignmentIds.add(s.getRequesterAssignmentId());
+      if (s.getCounterAssignmentId() != null) {
+        assignmentIds.add(s.getCounterAssignmentId());
+      }
+    }
+    Map<UUID, CrewMember> crew = byId(crewMembers.findAllById(crewIds), CrewMember::getId);
+    Map<UUID, Assignment> held = byId(assignments.findAllById(assignmentIds), Assignment::getId);
+    Map<UUID, RosterPairing> pairingById =
+        byId(
+            pairings.findAllById(
+                held.values().stream().map(Assignment::getPairingId).collect(Collectors.toSet())),
+            RosterPairing::getId);
+    Function<UUID, SwapParty> party =
+        id -> {
+          CrewMember c = crew.get(id);
+          return c == null ? null : new SwapParty(c.getId(), c.getEmployeeNo(), c.getFullName());
+        };
+    Function<UUID, SwapAssignmentSummary> summary =
+        id -> {
+          Assignment a = id == null ? null : held.get(id);
+          if (a == null) {
+            return null;
+          }
+          RosterPairing p = pairingById.get(a.getPairingId());
+          return new SwapAssignmentSummary(
+              a.getId(),
+              a.getPairingId(),
+              p == null ? null : p.getCode(),
+              a.getPosition(),
+              a.getSpanStart(),
+              a.getSpanEnd());
+        };
+    return list.stream()
+        .map(
+            s ->
+                response(
+                    s,
+                    party.apply(s.getRequesterCrewMemberId()),
+                    party.apply(s.getTargetCrewMemberId()),
+                    summary.apply(s.getRequesterAssignmentId()),
+                    summary.apply(s.getCounterAssignmentId())))
+        .toList();
+  }
+
+  private static <T> Map<UUID, T> byId(Collection<T> items, Function<T, UUID> id) {
+    return items.stream().collect(Collectors.toMap(id, Function.identity()));
+  }
+
+  private SwapResponse response(
+      SwapRequest s,
+      SwapParty requester,
+      SwapParty target,
+      SwapAssignmentSummary requesterAssignment,
+      SwapAssignmentSummary counterAssignment) {
     return new SwapResponse(
         s.getId(),
         s.getRequesterCrewMemberId(),
@@ -590,7 +740,11 @@ public class SwapService {
         s.getDecidedAt(),
         s.getDecisionNote(),
         s.getCreatedAt(),
-        s.getVersion());
+        s.getVersion(),
+        requester,
+        target,
+        requesterAssignment,
+        counterAssignment);
   }
 
   private static Instant min(Instant a, Instant b) {
