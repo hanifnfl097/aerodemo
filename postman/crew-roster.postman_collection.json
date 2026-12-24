@@ -2178,6 +2178,32 @@
           }
         },
         {
+          "name": "Pilihan tukar jadwal untuk satu penugasan sendiri",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/swap-options?assignmentId={{assignmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "swap-options"
+              ],
+              "query": [
+                {
+                  "key": "assignmentId",
+                  "value": "{{assignmentId}}"
+                }
+              ]
+            },
+            "description": "Rekan aktif berposisi sama beserta penugasan mereka di periode yang sama yang berangkat paling cepat roster.swap.min-notice lagi. Hanya penugasan sendiri (lainnya 404) pada periode PUBLISHED (selainnya 409 PERIOD_NOT_EDITABLE). Tidak menjalankan aturan; POST /swap-requests yang memutuskan.\n\nPeran: CREW"
+          }
+        },
+        {
           "name": "Mengajukan tukar jadwal",
           "request": {
             "method": "POST",

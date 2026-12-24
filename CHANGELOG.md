@@ -1,0 +1,20 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
+rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
+
+## [1.1.0]
+
+### Ditambahkan
+
+- `ScheduleItem.assignmentId` pada `GET /me/schedule` dan `GET /crew-members/{id}/schedule`.
+- `GET /me/swap-options?assignmentId=` (CREW): rekan seposisi dan penugasan mereka yang bisa
+  diambil sebagai gantinya, beserta `minNoticeOk`.
+- `SwapRequestResponse`: `requester`, `target`, `requesterAssignment`, `counterAssignment`.
+
+Alasan: tukar jadwal dari antarmuka kru (ADR 0002 butir 82 dan 83).
+
+## [1.0.0]
+
+Rilis pertama: rule engine, penugasan, penerbitan, solver CP-SAT, cuti, tukar jadwal,
+notifikasi, iCal, laporan beban kerja, dan demo (docs/release-checklist.md).

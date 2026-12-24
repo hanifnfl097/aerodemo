@@ -306,6 +306,13 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Pembatas laju:** `ROSTER_SECURITY_TRUSTFORWARDEDHEADERS` tetap `false`, karena Cloudflare menambahkan ke `X-Forwarded-For` kiriman klien alih-alih menggantinya. Semua pengunjung jadi berbagi satu bucket pembatas laju; untuk demo per sesi, itu cukup.
     - **Reset:** dilakukan manual lewat endpoint reset.
     - **Ke depan:** penerapan permanen (profil `https`) tetap terdokumentasi untuk nanti.
+82. **Kontrak v1.1.0 untuk tukar jadwal dari antarmuka kru** (keputusan pemilik proyek, fase 2 frontend). Kontrak v1.0.0 tidak cukup: `/me/schedule` tidak memuat id penugasan, kru tidak boleh melihat rekan, dan respons swap hanya berisi id. Tambahannya aditif dan tanpa migrasi:
+    - `ScheduleItem.assignmentId`;
+    - `GET /me/swap-options`;
+    - ringkasan pihak dan penugasan di `SwapRequestResponse`. Ringkasan ini tidak ikut masuk jejak audit `SWAP_REQUESTED`, yang tetap berisi id saja.
+83. **`GET /me/swap-options` melonggarkan butir PRD 14 "kru lain = 404" secara sempit.** Kru melihat rekan aktif berposisi sama, hanya nomor, nama, kode pairing, dan rentang waktu penugasan di periode `PUBLISHED` yang sama. Kredensial, batas jam, absensi, dan periode lain tetap tertutup.
+    - Penugasan rekan yang berangkat kurang dari `roster.swap.min-notice` lagi tidak ditawarkan, karena `POST /swap-requests` pasti menolaknya.
+    - Endpoint ini tidak menjalankan aturan. Kelayakan tetap diputuskan `POST /swap-requests` (`SWAP_ILLEGAL`), sehingga satu permintaan tidak memicu dry-run untuk setiap rekan.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

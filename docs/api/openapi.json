@@ -9295,6 +9295,196 @@
         "x-roles" : [ "CREW" ]
       }
     },
+    "/api/v1/me/swap-options" : {
+      "get" : {
+        "description" : "Rekan aktif berposisi sama beserta penugasan mereka di periode yang sama yang berangkat paling cepat roster.swap.min-notice lagi. Hanya penugasan sendiri (lainnya 404) pada periode PUBLISHED (selainnya 409 PERIOD_NOT_EDITABLE). Tidak menjalankan aturan; POST /swap-requests yang memutuskan.",
+        "operationId" : "options",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "assignmentId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SwapOptionsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "MALFORMED_REQUEST" : {
+                    "value" : {
+                      "code" : "MALFORMED_REQUEST",
+                      "message" : "Format permintaan rusak atau tipe data salah.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  },
+                  "VALIDATION_FAILED" : {
+                    "value" : {
+                      "code" : "VALIDATION_FAILED",
+                      "details" : [ {
+                        "field" : "username",
+                        "issue" : "wajib diisi"
+                      } ],
+                      "message" : "Data yang dikirim tidak valid.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 400,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED, MALFORMED_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "UNAUTHENTICATED" : {
+                    "value" : {
+                      "code" : "UNAUTHENTICATED",
+                      "message" : "Anda belum login atau sesi sudah berakhir.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 401,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "FORBIDDEN" : {
+                    "value" : {
+                      "code" : "FORBIDDEN",
+                      "message" : "Peran Anda tidak diizinkan melakukan tindakan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 403,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "NOT_FOUND" : {
+                    "value" : {
+                      "code" : "NOT_FOUND",
+                      "message" : "Data tidak ditemukan.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 404,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "PERIOD_NOT_EDITABLE" : {
+                    "value" : {
+                      "code" : "PERIOD_NOT_EDITABLE",
+                      "message" : "Periode roster dalam status yang tidak mengizinkan perubahan ini.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 409,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "PERIOD_NOT_EDITABLE"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "RATE_LIMITED" : {
+                    "value" : {
+                      "code" : "RATE_LIMITED",
+                      "message" : "Terlalu banyak permintaan. Coba lagi nanti.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 429,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "examples" : {
+                  "INTERNAL_ERROR" : {
+                    "value" : {
+                      "code" : "INTERNAL_ERROR",
+                      "message" : "Terjadi galat pada server. Sebutkan requestId saat melapor.",
+                      "requestId" : "b1c6f0d2-1a5e-4f0a-9b0e-3c1d2a7f9e11",
+                      "status" : 500,
+                      "timestamp" : "2027-01-05T03:15:00Z"
+                    }
+                  }
+                },
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Pilihan tukar jadwal untuk satu penugasan sendiri",
+        "tags" : [ "swaps" ],
+        "x-roles" : [ "CREW" ]
+      }
+    },
     "/api/v1/notifications" : {
       "get" : {
         "description" : "Terbaru dulu. unread=true hanya yang belum dibaca. Tidak mendukung sort.",
@@ -18076,6 +18266,11 @@
       "ScheduleItem" : {
         "type" : "object",
         "properties" : {
+          "assignmentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Penugasan kru ini; dipakai sebagai requesterAssignmentId tukar jadwal"
+          },
           "duties" : {
             "type" : "array",
             "items" : {
@@ -18462,6 +18657,126 @@
           }
         }
       },
+      "SwapAssignmentSummary" : {
+        "type" : "object",
+        "properties" : {
+          "assignmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pairingCode" : {
+            "type" : "string",
+            "example" : "P2701-014"
+          },
+          "pairingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "CAPTAIN"
+          },
+          "spanEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "spanStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "SwapOptionAssignment" : {
+        "type" : "object",
+        "properties" : {
+          "assignmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pairingCode" : {
+            "type" : "string",
+            "example" : "P2701-014"
+          },
+          "pairingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "spanEnd" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "spanStart" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "SwapOptionCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "assignments" : {
+            "type" : "array",
+            "description" : "Penugasan rekan yang boleh diambil sebagai gantinya (opsional)",
+            "items" : {
+              "$ref" : "#/components/schemas/SwapOptionAssignment"
+            }
+          },
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1001"
+          },
+          "fullName" : {
+            "type" : "string",
+            "example" : "Fitri Nasution"
+          }
+        }
+      },
+      "SwapOptionsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assignmentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SwapOptionCandidate"
+            }
+          },
+          "minNoticeOk" : {
+            "type" : "boolean",
+            "description" : "Keberangkatan pertama penugasan ini paling cepat roster.swap.min-notice lagi"
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "CAPTAIN"
+          }
+        }
+      },
+      "SwapParty" : {
+        "type" : "object",
+        "properties" : {
+          "crewMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1003"
+          },
+          "fullName" : {
+            "type" : "string",
+            "example" : "Rina Kusuma"
+          }
+        }
+      },
       "SwapRejectRequest" : {
         "type" : "object",
         "properties" : {
@@ -18504,6 +18819,11 @@
       "SwapRequestResponse" : {
         "type" : "object",
         "properties" : {
+          "counterAssignment" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/SwapAssignmentSummary",
+            "description" : "Penugasan target yang diambil pemohon (v1.1.0)"
+          },
           "counterAssignmentId" : {
             "type" : [ "string", "null" ],
             "format" : "uuid"
@@ -18534,6 +18854,14 @@
           "reason" : {
             "type" : [ "string", "null" ]
           },
+          "requester" : {
+            "$ref" : "#/components/schemas/SwapParty",
+            "description" : "Pemohon (v1.1.0)"
+          },
+          "requesterAssignment" : {
+            "$ref" : "#/components/schemas/SwapAssignmentSummary",
+            "description" : "Penugasan yang dilepas pemohon (v1.1.0)"
+          },
           "requesterAssignmentId" : {
             "type" : "string",
             "format" : "uuid"
@@ -18546,6 +18874,10 @@
             "type" : "string",
             "enum" : [ "PENDING_PEER", "PENDING_SCHEDULER", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED" ],
             "example" : "PENDING_PEER"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/SwapParty",
+            "description" : "Kru target (v1.1.0)"
           },
           "targetCrewMemberId" : {
             "type" : "string",

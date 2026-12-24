@@ -23,6 +23,8 @@ public final class ScheduleDtos {
 
   @Schema(name = "ScheduleItem")
   public record ScheduleItem(
+      @Schema(description = "Penugasan kru ini; dipakai sebagai requesterAssignmentId tukar jadwal")
+          UUID assignmentId,
       UUID pairingId,
       @Schema(example = "P2701-014") String pairingCode,
       UUID periodId,

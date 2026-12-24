@@ -6,6 +6,10 @@
 GET {{baseUrl}}/api/v1/swap-requests
 Authorization: Bearer {{accessToken}}
 
+### Pilihan tukar jadwal untuk satu penugasan sendiri (peran: CREW)
+GET {{baseUrl}}/api/v1/me/swap-options?assignmentId={{assignmentId}}
+Authorization: Bearer {{accessToken}}
+
 ### Mengajukan tukar jadwal (peran: CREW)
 POST {{baseUrl}}/api/v1/swap-requests
 Authorization: Bearer {{accessToken}}
