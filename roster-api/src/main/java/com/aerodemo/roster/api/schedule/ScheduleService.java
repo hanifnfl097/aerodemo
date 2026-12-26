@@ -6,10 +6,13 @@ import com.aerodemo.roster.api.common.error.ApiMessages;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.LimitUsage;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.LimitsResponse;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleAbsence;
+import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleCrewmate;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleDuty;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleItem;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleLeg;
 import com.aerodemo.roster.api.schedule.ScheduleDtos.ScheduleResponse;
+import com.aerodemo.roster.persistence.assignment.AssignmentRepository;
+import com.aerodemo.roster.persistence.crew.CrewMember;
 import com.aerodemo.roster.persistence.crew.CrewMemberRepository;
 import com.aerodemo.roster.persistence.roster.PeriodStatus;
 import com.aerodemo.roster.persistence.roster.PeriodSummaryQueries;
@@ -37,6 +40,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +65,7 @@ public class ScheduleService {
   private final RuleInputLoader loader;
   private final RuleSettings settings;
   private final CrewMemberRepository crewMembers;
+  private final AssignmentRepository assignments;
   private final PeriodSummaryQueries queries;
   private final ApiMessages messages;
   private final Clock clock;
@@ -68,12 +74,14 @@ public class ScheduleService {
       RuleInputLoader loader,
       RuleSettings settings,
       CrewMemberRepository crewMembers,
+      AssignmentRepository assignments,
       PeriodSummaryQueries queries,
       ApiMessages messages,
       Clock clock) {
     this.loader = loader;
     this.settings = settings;
     this.crewMembers = crewMembers;
+    this.assignments = assignments;
     this.queries = queries;
     this.messages = messages;
     this.clock = clock;
@@ -129,11 +137,23 @@ public class ScheduleService {
     Map<UUID, UUID> periodOf =
         queries.periodOfPairings(
             snapshot.assignments().stream().map(Assignment::pairingId).toList());
-    List<ScheduleItem> items =
+    List<Assignment> own =
         snapshot.assignments().stream()
             .filter(a -> a.crewId().equals(crewId))
             .sorted(Comparator.comparing(a -> snapshot.pairings().get(a.pairingId()).spanStart()))
-            .map(a -> item(a, snapshot.pairings().get(a.pairingId()), crew, periodOf))
+            .toList();
+    Map<UUID, List<ScheduleCrewmate>> crewmates =
+        crewmates(own.stream().map(Assignment::pairingId).toList(), crewId);
+    List<ScheduleItem> items =
+        own.stream()
+            .map(
+                a ->
+                    item(
+                        a,
+                        snapshot.pairings().get(a.pairingId()),
+                        crew,
+                        periodOf,
+                        crewmates.getOrDefault(a.pairingId(), List.of())))
             .toList();
     List<ScheduleAbsence> absences =
         crew.absences().stream()
@@ -144,7 +164,49 @@ public class ScheduleService {
     return new ScheduleResponse(crewId, from, to, items, absences);
   }
 
-  private ScheduleItem item(Assignment a, Pairing pairing, Crew crew, Map<UUID, UUID> periodOf) {
+  /**
+   * The other crew on each pairing (ADR 0002 item 86): position, number and name only, ordered by
+   * position then number. One query for the assignments and one for the crew members.
+   */
+  private Map<UUID, List<ScheduleCrewmate>> crewmates(List<UUID> pairingIds, UUID crewId) {
+    if (pairingIds.isEmpty()) {
+      return Map.of();
+    }
+    List<com.aerodemo.roster.persistence.assignment.Assignment> others =
+        assignments.findByPairingIdIn(pairingIds).stream()
+            .filter(a -> !a.getCrewMemberId().equals(crewId))
+            .toList();
+    Map<UUID, CrewMember> members =
+        crewMembers
+            .findAllById(
+                others.stream()
+                    .map(com.aerodemo.roster.persistence.assignment.Assignment::getCrewMemberId)
+                    .collect(Collectors.toSet()))
+            .stream()
+            .collect(Collectors.toMap(CrewMember::getId, Function.identity()));
+    return others.stream()
+        .map(
+            a -> {
+              CrewMember member = members.get(a.getCrewMemberId());
+              return Map.entry(
+                  a.getPairingId(),
+                  new ScheduleCrewmate(
+                      a.getPosition(), member.getEmployeeNo(), member.getFullName()));
+            })
+        .sorted(
+            Comparator.comparing((Map.Entry<UUID, ScheduleCrewmate> e) -> e.getValue().position())
+                .thenComparing(e -> e.getValue().employeeNo()))
+        .collect(
+            Collectors.groupingBy(
+                Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+  }
+
+  private ScheduleItem item(
+      Assignment a,
+      Pairing pairing,
+      Crew crew,
+      Map<UUID, UUID> periodOf,
+      List<ScheduleCrewmate> crewmates) {
     List<ScheduleDuty> duties =
         DutyCalculator.duties(pairing, crew.roleGroup(), settings.config().duty(), a.id()).stream()
             .map(
@@ -167,7 +229,13 @@ public class ScheduleService {
                             .toList()))
             .toList();
     return new ScheduleItem(
-        a.id(), pairing.id(), pairing.code(), periodOf.get(pairing.id()), a.position(), duties);
+        a.id(),
+        pairing.id(),
+        pairing.code(),
+        periodOf.get(pairing.id()),
+        a.position(),
+        duties,
+        crewmates);
   }
 
   /**

@@ -317,6 +317,11 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - Pada slot terisi, dry-run memakai cara `PUT /assignments/{id}`: penugasan penghuni dikeluarkan dari snapshot dan diganti kandidat (`RuleValidationPort.candidates` menerima `replacedAssignmentId`). Hasilnya sama dengan putusan `PUT` untuk kru itu, dan dijaga `PairingIT`.
     - Tanpa `slotNo` perilakunya tidak berubah, jadi klien lama aman. `slotNo` di luar 1 sampai jumlah komplemen dibalas 400, bukan daftar kosong, supaya salah ketik tidak terlihat seperti "tidak ada kandidat".
 85. **Urutan audit bisa dibalik (v1.2.0).** `GET /audit-events` mendeklarasikan `sort` lewat `PageQuery` bersama, tetapi daftar kolom yang boleh kosong, sehingga setiap nilai ditolak. Parameter tidak dihapus karena kontrak hanya boleh bertambah. Kini hanya `occurredAt` (asc atau desc) yang diterima; bawaan tetap terbaru dulu. Arah urutan masuk ke SQL sebagai kata kunci tetap, bukan teks dari permintaan.
+86. **Rekan sepenerbangan di jadwal kru (v1.3.0) melonggarkan butir PRD 14 "kru lain = 404" secara sempit** (keputusan pemilik proyek, 26 Desember 2026). Kru perlu tahu dengan siapa ia bertugas, tetapi matriks akses PRD membatasi roster terbit pada "milik sendiri". `ScheduleItem.crewmates` memuat rekan lain di pairing yang sama, sejalan dengan butir 83:
+    - **Isinya hanya posisi, nomor pegawai, dan nama.** Tanpa `crewMemberId`, karena kru tidak punya endpoint yang bisa memakainya. Bandara asal, tanggal masuk, jadwal, batas jam, kredensial, dan absensi rekan tetap tertutup; `/crew-members/{rekan}/schedule` tetap 404 bagi kru.
+    - **Hanya pairing yang sudah ada di jadwal itu.** Untuk kru, artinya periode `PUBLISHED` atau `ARCHIVED`; rekan di periode `DRAFT` tidak terlihat.
+    - **Tidak masuk iCal.** Berkas `.ics` sering disinkronkan ke layanan kalender pihak ketiga, jadi nama rekan tidak ikut keluar dari aplikasi.
+    - **Urutan:** posisi (`CAPTAIN`, `FIRST_OFFICER`, `PURSER`, `FLIGHT_ATTENDANT`), lalu nomor pegawai. Dijaga `ScheduleIT` dan `IcalExportIT`.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

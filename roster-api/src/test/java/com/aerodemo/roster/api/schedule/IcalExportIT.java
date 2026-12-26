@@ -138,6 +138,39 @@ class IcalExportIT extends RosterFixtures {
   }
 
   /** The file holds only the caller's own schedule; staff have no schedule to export. */
+  /** ADR 0002 item 86: crewmates are shown in the app only, never written to the iCal file. */
+  @Test
+  void crewmatesAreNotExported() throws Exception {
+    String first =
+        jdbc.queryForObject(
+            "select p.code from assignments a join pairings p on p.id = a.pairing_id"
+                + " where a.crew_member_id = ? order by p.span_start limit 1",
+            String.class,
+            crewId(DemoDataConstants.T1_CREW));
+    addCrewmate(first, "FIRST_OFFICER");
+    setPeriodStatus("PUBLISHED");
+    List<String> names =
+        jdbc.queryForList(
+            """
+            select distinct c.full_name from assignments mine
+            join pairings p on p.id = mine.pairing_id
+            join assignments other on other.pairing_id = p.id
+            join crew_members c on c.id = other.crew_member_id
+            where mine.crew_member_id = ? and other.crew_member_id <> mine.crew_member_id
+              and p.span_start < '2027-02-01'
+            """,
+            String.class,
+            crewId(DemoDataConstants.T1_CREW));
+    assertThat(names).isNotEmpty();
+    Calendar calendar = parse(export(T1_USER));
+    String exported =
+        events(calendar).stream()
+            .flatMap(e -> e.getProperties().stream())
+            .map(Property::getValue)
+            .reduce("", (a, b) -> a + "\n" + b);
+    assertThat(exported).doesNotContain(names);
+  }
+
   @Test
   void onlyTheCallersOwnScheduleIsExported() throws Exception {
     setPeriodStatus("PUBLISHED");

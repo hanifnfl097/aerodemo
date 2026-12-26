@@ -3,6 +3,16 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
 rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
 
+## [1.3.0]
+
+### Ditambahkan
+
+- `ScheduleItem.crewmates` pada `GET /me/schedule` dan `GET /crew-members/{id}/schedule`: rekan
+  lain di pairing yang sama (posisi, nomor pegawai, nama), urut posisi lalu nomor. Tidak masuk ke
+  `GET /me/schedule.ics`.
+
+Alasan: kru perlu tahu dengan siapa ia bertugas (ADR 0002 butir 86).
+
 ## [1.2.0]
 
 ### Ditambahkan
