@@ -29,7 +29,22 @@ public final class ScheduleDtos {
       @Schema(example = "P2701-014") String pairingCode,
       UUID periodId,
       @Schema(example = "FIRST_OFFICER") Position position,
-      List<ScheduleDuty> duties) {}
+      List<ScheduleDuty> duties,
+      @Schema(
+              description =
+                  "Rekan lain di pairing ini (tanpa kru yang jadwalnya diminta), urut posisi lalu"
+                      + " nomor pegawai (v1.3.0, ADR 0002 butir 86)")
+          List<ScheduleCrewmate> crewmates) {}
+
+  /**
+   * Another crew member on the same pairing (v1.3.0): only what a colleague needs to know who they
+   * fly with. Schedules, limits, credentials and absences of colleagues stay closed.
+   */
+  @Schema(name = "ScheduleCrewmate")
+  public record ScheduleCrewmate(
+      @Schema(example = "CAPTAIN") Position position,
+      @Schema(example = "AD-1001") String employeeNo,
+      @Schema(example = "Fitri Nasution") String fullName) {}
 
   @Schema(name = "ScheduleDuty")
   public record ScheduleDuty(

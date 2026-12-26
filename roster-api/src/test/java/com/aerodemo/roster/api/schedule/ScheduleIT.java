@@ -6,9 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aerodemo.roster.api.support.RosterFixtures;
+import com.aerodemo.roster.rules.Position;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -121,6 +123,71 @@ class ScheduleIT extends RosterFixtures {
                 "select count(*) from pairing_legs where pairing_id = ?",
                 Integer.class,
                 pairingId(code)));
+  }
+
+  /**
+   * ADR 0002 item 86: each item lists the other crew on the same pairing (position, number, name),
+   * ordered by position then number; never the caller, and nothing else about them.
+   */
+  @Test
+  void itemsListCrewmatesOfTheSamePairing() throws Exception {
+    // The seed staffs AD-1003's scenario pairings with AD-1003 alone: add a purser and a first
+    // officer (inserted in that order, listed in position order).
+    String first = expectedCodes().getFirst();
+    String purser = addCrewmate(first, "PURSER");
+    String officer = addCrewmate(first, "FIRST_OFFICER");
+    setPeriodStatus("PUBLISHED");
+    String body = schedule(CREW, "/api/v1/me/schedule" + JANUARY);
+    List<Map<String, Object>> items = JsonPath.read(body, "$.items");
+    assertThat(items).isNotEmpty();
+    int seen = 0;
+    for (Map<String, Object> item : items) {
+      List<Map<String, Object>> crewmates = JsonPath.read(item, "$.crewmates");
+      assertThat(crewmates)
+          .as("crewmates of %s", item.get("pairingCode"))
+          .isEqualTo(expectedCrewmates((String) item.get("pairingCode")));
+      for (Map<String, Object> mate : crewmates) {
+        assertThat(mate.keySet()).containsExactlyInAnyOrder("position", "employeeNo", "fullName");
+        assertThat(mate.get("employeeNo")).isNotEqualTo("AD-1003");
+      }
+      seen += crewmates.size();
+    }
+    assertThat(seen).isEqualTo(2);
+    assertThat(JsonPath.<List<String>>read(items.getFirst(), "$.crewmates[*].employeeNo"))
+        .containsExactly(officer, purser);
+    assertThat(JsonPath.<List<String>>read(items.getFirst(), "$.crewmates[*].position"))
+        .containsExactly("FIRST_OFFICER", "PURSER");
+
+    // Staff see the same list on any crew member's schedule.
+    String staff =
+        schedule(SCHEDULER, "/api/v1/crew-members/" + crewId("AD-1003") + "/schedule" + JANUARY);
+    assertThat(JsonPath.<List<Object>>read(staff, "$.items[*].crewmates"))
+        .isEqualTo(JsonPath.<List<Object>>read(body, "$.items[*].crewmates"));
+  }
+
+  /** The other crew assigned to a pairing, as the API should list them. */
+  private List<Map<String, Object>> expectedCrewmates(String pairingCode) {
+    return jdbc
+        .queryForList(
+            """
+            select a.position, c.employee_no, c.full_name
+            from assignments a join crew_members c on c.id = a.crew_member_id
+            where a.pairing_id = ? and a.crew_member_id <> ?
+            """,
+            pairingId(pairingCode),
+            crewId("AD-1003"))
+        .stream()
+        .sorted(
+            Comparator.comparing(
+                    (Map<String, Object> r) -> Position.valueOf((String) r.get("position")))
+                .thenComparing(r -> (String) r.get("employee_no")))
+        .map(
+            r ->
+                Map.<String, Object>of(
+                    "position", r.get("position"),
+                    "employeeNo", r.get("employee_no"),
+                    "fullName", r.get("full_name")))
+        .toList();
   }
 
   @Test

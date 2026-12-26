@@ -20,7 +20,7 @@ Alur di Swagger UI (langkah lengkap dan skenario T1 sampai T8 di [docs/demo.md](
 2. Ia menugaskan kru ke pairing. Dry-run AD-1003 ke `P2701-T1-6` ditolak dengan penjelasan: _jam terbang 7 hari 31,5 jam melewati batas 30 jam_ (`FLIGHT_TIME_7D_EXCEEDED`).
 3. Ia memperbaikinya dengan kandidat yang layak dari `GET /pairings/{id}/candidates`.
 4. Ia meminta usulan solver. Solver mengisi semua kursi kecuali enam kursi `P2701-T7-1`, yang FDP-nya melampaui batas untuk siapa pun. Scheduler menerima usulan, menghapus T7, lalu menerbitkan periode.
-5. Kru `ad-1003` login dan melihat jadwal (`/me/schedule`, juga sebagai `.ics`) serta sisa batas jamnya (`/me/limits`).
+5. Kru `ad-1003` login dan melihat jadwal (`/me/schedule`, juga sebagai `.ics`), termasuk rekan sepenerbangan di tiap pairing (sejak v1.3.0), serta sisa batas jamnya (`/me/limits`).
 
 `DemoScenarioIT` menjalankan alur yang sama lewat HTTP di setiap build.
 
@@ -114,7 +114,7 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `flights` | `GET, POST /flights`, `GET, PUT, DELETE /flights/{id}` | ADMIN dan SCHEDULER |
 | `pairings` | `GET, POST /pairings`, `GET, DELETE /pairings/{id}`, `PUT /pairings/{id}/legs`, `GET /pairings/{id}/candidates` | ADMIN dan SCHEDULER ubah; CREW hanya membaca pairing miliknya di periode `PUBLISHED`. Kandidat: SCHEDULER |
 | `assignments` | `GET, POST /assignments`, `POST /assignments/validate`, `PUT, DELETE /assignments/{id}` | SCHEDULER (baca: juga ADMIN) |
-| `schedule` | `GET /me/schedule`, `GET /me/schedule.ics`, `GET /me/limits`, `GET /crew-members/{id}/schedule`, `GET /crew-members/{id}/limits` | `/me`: CREW, periode terbit saja. Per kru: ADMIN dan SCHEDULER (semua periode); CREW hanya dirinya sendiri |
+| `schedule` | `GET /me/schedule`, `GET /me/schedule.ics`, `GET /me/limits`, `GET /crew-members/{id}/schedule`, `GET /crew-members/{id}/limits` | `/me`: CREW, periode terbit saja, dengan posisi, nomor, dan nama rekan di pairing yang sama (ADR 0002 butir 86). Per kru: ADMIN dan SCHEDULER (semua periode); CREW hanya dirinya sendiri |
 | `leave` | `GET, POST /leave-requests`, `GET /leave-requests/{id}`, `POST /leave-requests/{id}/approve`, `/reject`, `/cancel` | CREW mengajukan dan membatalkan miliknya; SCHEDULER menyetujui dan menolak |
 | `swaps` | `GET, POST /swap-requests`, `GET /swap-requests/{id}`, `POST /swap-requests/{id}/accept`, `/decline`, `/cancel`, `/approve`, `/reject` | CREW mengajukan (pemohon), menerima atau menolak (target), membatalkan (pemohon); SCHEDULER menyetujui dan menolak |
 | `solver` | `GET, POST /roster-periods/{periodId}/solver-runs`, `GET /solver-runs/{id}`, `GET /solver-runs/{id}/suggestions`, `POST /solver-runs/{id}/accept`, `/cancel` | SCHEDULER |

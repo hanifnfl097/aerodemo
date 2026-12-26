@@ -18239,6 +18239,24 @@
           }
         }
       },
+      "ScheduleCrewmate" : {
+        "type" : "object",
+        "properties" : {
+          "employeeNo" : {
+            "type" : "string",
+            "example" : "AD-1001"
+          },
+          "fullName" : {
+            "type" : "string",
+            "example" : "Fitri Nasution"
+          },
+          "position" : {
+            "type" : "string",
+            "enum" : [ "CAPTAIN", "FIRST_OFFICER", "PURSER", "FLIGHT_ATTENDANT" ],
+            "example" : "CAPTAIN"
+          }
+        }
+      },
       "ScheduleDuty" : {
         "type" : "object",
         "properties" : {
@@ -18280,6 +18298,13 @@
             "type" : "string",
             "format" : "uuid",
             "description" : "Penugasan kru ini; dipakai sebagai requesterAssignmentId tukar jadwal"
+          },
+          "crewmates" : {
+            "type" : "array",
+            "description" : "Rekan lain di pairing ini (tanpa kru yang jadwalnya diminta), urut posisi lalu nomor pegawai (v1.3.0, ADR 0002 butir 86)",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleCrewmate"
+            }
           },
           "duties" : {
             "type" : "array",

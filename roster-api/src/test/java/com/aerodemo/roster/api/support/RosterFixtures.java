@@ -3,6 +3,7 @@ package com.aerodemo.roster.api.support;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.aerodemo.roster.persistence.demo.DemoDataConstants;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -112,6 +113,40 @@ public abstract class RosterFixtures extends AbstractApiIT {
                 assignmentBody(pairingId, crewId(employeeNo), position, slotNo)))
         .andExpect(status().isCreated())
         .andReturn();
+  }
+
+  /**
+   * Puts a free crew member of {@code position} on the pairing, straight into the table (test data,
+   * no rule check): the first by employee number outside the golden scenarios with nothing
+   * overlapping the pairing's span. Returns the employee number.
+   */
+  protected String addCrewmate(String pairingCode, String position) {
+    UUID pairing = pairingId(pairingCode);
+    String employeeNo =
+        jdbc.queryForObject(
+            """
+            select c.employee_no from crew_members c, pairings p
+            where p.id = ? and c.position = ? and c.status = 'ACTIVE'
+              and c.employee_no <> all (?)
+              and not exists (
+                select 1 from assignments a where a.crew_member_id = c.id
+                  and a.span_start < p.span_end and a.span_end > p.span_start)
+            order by c.employee_no limit 1
+            """,
+            String.class,
+            pairing,
+            position,
+            DemoDataConstants.SCENARIO_CREW.toArray(String[]::new));
+    jdbc.update(
+        """
+        insert into assignments (pairing_id, crew_member_id, position, slot_no, source,
+          span_start, span_end)
+        select p.id, ?, ?, 1, 'MANUAL', p.span_start, p.span_end from pairings p where p.id = ?
+        """,
+        crewId(employeeNo),
+        position,
+        pairing);
+    return employeeNo;
   }
 
   /**

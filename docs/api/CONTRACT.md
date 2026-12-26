@@ -281,6 +281,15 @@ dari kontrak.
 
 Semua perubahan di bawah aditif (aturan 1) dan lolos `oasdiff breaking`.
 
+### v1.3.0
+
+Agar kru tahu dengan siapa ia bertugas (ADR 0002 butir 86):
+
+- `ScheduleItem.crewmates` (`ScheduleCrewmate[]`: `position`, `employeeNo`, `fullName`) pada
+  `GET /me/schedule` dan `GET /crew-members/{id}/schedule`. Isinya rekan lain di pairing yang sama,
+  tanpa kru yang jadwalnya diminta, urut posisi lalu nomor pegawai; kosong bila tidak ada rekan.
+  Kru tetap mendapat 404 untuk jadwal rekan, dan `GET /me/schedule.ics` tidak memuat rekan.
+
 ### v1.2.0
 
 Menjawab dua pertanyaan kontrak dari frontend (ADR 0002 butir 84 dan 85):
