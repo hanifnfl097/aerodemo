@@ -31,7 +31,7 @@
     <archunit.version>1.5.1</archunit.version>
     <!-- Property-based testing, replaces jqwik (ADR 0002 item 8); used from M3 -->
     <jetcheck.version>0.3.0</jetcheck.version>
-    <springdoc.version>3.3.0</springdoc.version>
+    <springdoc.version>3.3.1</springdoc.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <ortools.version>9.15.6755</ortools.version>
     <!-- iCal export (PRD 4, 18.1); used from M6 -->
