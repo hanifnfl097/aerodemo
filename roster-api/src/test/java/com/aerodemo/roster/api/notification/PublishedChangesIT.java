@@ -113,6 +113,32 @@ class PublishedChangesIT extends RosterFixtures {
         .isEqualTo(4);
   }
 
+  /**
+   * Cabin crew are told their position as "Pramugari/a", as the web app shows it (ADR 0002 item
+   * 88).
+   */
+  @Test
+  void cabinCrewAreToldTheirPositionAsPramugari() throws Exception {
+    UUID pairing = createPairing("P2701-N1", roundTripLegs("N", 20));
+    String attendant =
+        jdbc.queryForObject(
+            "select employee_no from crew_members where position = 'FLIGHT_ATTENDANT'"
+                + " and status = 'ACTIVE' order by employee_no limit 1",
+            String.class);
+    setPeriodStatus("PUBLISHED");
+
+    Map<String, Object> body = assignmentBody(pairing, crewId(attendant), "FLIGHT_ATTENDANT", 1);
+    body.put("changeReason", REASON);
+    mockMvc
+        .perform(withJson(as(SCHEDULER, post("/api/v1/assignments")), body))
+        .andExpect(status().isCreated());
+
+    List<Map<String, Object>> notes = notificationsOf(attendant.toLowerCase());
+    assertThat(notes).hasSize(1);
+    assertThat((String) notes.getFirst().get("body"))
+        .startsWith("Anda ditugaskan sebagai Pramugari/a pada pairing P2701-N1 tanggal ");
+  }
+
   /** A rejected change leaves no notification: it shares the transaction of the change. */
   @Test
   void rejectedChangesNotifyNobody() throws Exception {

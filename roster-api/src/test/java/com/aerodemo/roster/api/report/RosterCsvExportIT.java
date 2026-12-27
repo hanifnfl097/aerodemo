@@ -23,7 +23,7 @@ class RosterCsvExportIT extends RosterFixtures {
   private static final String HEADER =
       "Kode pairing,Lapor,Bebas tugas,Rute,Tipe pesawat,Posisi,Nomor pegawai,Nama,Menit terbang";
   private static final List<String> POSITION_ORDER =
-      List.of("Kapten", "Kopilot", "Purser", "Awak kabin");
+      List.of("Kapten", "Kopilot", "Purser", "Pramugari/a");
 
   @Override
   protected boolean keepSeededAssignments() {
@@ -138,6 +138,22 @@ class RosterCsvExportIT extends RosterFixtures {
         .startsWith("P2701-T1-1,2027-01-04 05:45,2027-01-04 13:45,CGK-KNO-CGK,")
         .contains(",Purser," + purser + ",")
         .endsWith(",330");
+  }
+
+  /** The cabin label matches the web app's "Pramugari/a" (ADR 0002 item 88). */
+  @Test
+  void flightAttendantRowsUseThePramugariLabel() throws Exception {
+    String attendant = addCrewmate("P2701-T1-1", "FLIGHT_ATTENDANT");
+
+    List<String> rows =
+        rowsOf(lines(exportOk(periodId())), attendant).stream()
+            .filter(r -> r.startsWith("P2701-T1-1,"))
+            .toList();
+
+    assertThat(rows).hasSize(1);
+    assertThat(rows.getFirst())
+        .startsWith("P2701-T1-1,2027-01-04 05:45,2027-01-04 13:45,CGK-KNO-CGK,")
+        .contains(",Pramugari/a," + attendant + ",");
   }
 
   @Test

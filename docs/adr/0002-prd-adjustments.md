@@ -329,6 +329,7 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Format:** RFC 4180 dengan pemisah koma, baris CRLF, dan BOM UTF-8 agar spreadsheet membaca nama dengan benar. Sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan apostrof supaya tidak dijalankan sebagai rumus (CSV injection).
     - **Semua status periode** boleh diekspor, termasuk `DRAFT`, karena scheduler sudah melihat seluruhnya di aplikasi.
     - **Urutan:** waktu lapor, kode pairing, posisi, lalu nomor pegawai. Dijaga `RosterCsvExportIT` dan `CsvWriterTest`.
+88. **Label posisi kabin diseragamkan menjadi "Pramugari/a" (v1.4.1)** (keputusan pemilik proyek, 27 Desember 2026). `position.FLIGHT_ATTENDANT` di `messages_id.properties` semula "Awak kabin", sedangkan aplikasi web menulis "Pramugari/a". Label ini dipakai kolom Posisi di CSV roster (butir 87) dan teks notifikasi penugasan dan tukar jadwal, jadi keduanya kini sama dengan aplikasi web. Kode enum `FLIGHT_ATTENDANT` dan kontrak API tidak berubah. Teks notifikasi disimpan saat dibuat, sehingga notifikasi lama tetap bertuliskan "Awak kabin". Dijaga `RosterCsvExportIT` dan `PublishedChangesIT`.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

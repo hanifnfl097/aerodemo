@@ -3,6 +3,15 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
 rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
 
+## [1.4.1]
+
+### Diubah
+
+- Label posisi `FLIGHT_ATTENDANT` di CSV roster dan teks notifikasi menjadi "Pramugari/a"
+  (semula "Awak kabin"), sama dengan aplikasi web. Notifikasi yang sudah terkirim tidak berubah.
+
+Alasan: satu istilah untuk posisi kabin di semua tempat (ADR 0002 butir 88).
+
 ## [1.4.0]
 
 ### Ditambahkan
