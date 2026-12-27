@@ -281,6 +281,18 @@ dari kontrak.
 
 Semua perubahan di bawah aditif (aturan 1) dan lolos `oasdiff breaking`.
 
+### v1.4.0
+
+Agar scheduler bisa membawa roster ke spreadsheet (ADR 0002 butir 87):
+
+- `GET /reports/roster.csv?periodId=` (ADMIN, SCHEDULER; periode status apa pun) membalas
+  `text/csv; charset=UTF-8` sebagai lampiran `roster-<startDate>-<endDate>.csv`: BOM UTF-8, pemisah
+  koma, baris CRLF. Kolom: `Kode pairing`, `Lapor`, `Bebas tugas`, `Rute`, `Tipe pesawat`, `Posisi`,
+  `Nomor pegawai`, `Nama`, `Menit terbang`; satu baris per penugasan di pairing aktif, urut waktu
+  lapor, kode pairing, posisi, lalu nomor pegawai. Waktu `yyyy-MM-dd HH:mm` dalam zona kalender
+  (bukan UTC, karena dibaca orang). Sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan
+  apostrof. Galat tetap JSON: 403 untuk kru, 404 untuk periode yang tidak ada.
+
 ### v1.3.0
 
 Agar kru tahu dengan siapa ia bertugas (ADR 0002 butir 86):

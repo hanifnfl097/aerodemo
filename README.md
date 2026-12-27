@@ -119,7 +119,7 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `swaps` | `GET, POST /swap-requests`, `GET /swap-requests/{id}`, `POST /swap-requests/{id}/accept`, `/decline`, `/cancel`, `/approve`, `/reject` | CREW mengajukan (pemohon), menerima atau menolak (target), membatalkan (pemohon); SCHEDULER menyetujui dan menolak |
 | `solver` | `GET, POST /roster-periods/{periodId}/solver-runs`, `GET /solver-runs/{id}`, `GET /solver-runs/{id}/suggestions`, `POST /solver-runs/{id}/accept`, `/cancel` | SCHEDULER |
 | `notifications` | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` | Semua pengguna, hanya notifikasi miliknya |
-| `reports` | `GET /reports/workload?periodId=` | ADMIN dan SCHEDULER |
+| `reports` | `GET /reports/workload?periodId=`, `GET /reports/roster.csv?periodId=` | ADMIN dan SCHEDULER. CSV roster: satu baris per penugasan, waktu dalam zona kalender (ADR 0002 butir 87) |
 | `audit` | `GET /audit-events`, `GET /audit-events/{id}` | ADMIN dan SCHEDULER |
 | `ops` | `POST /admin/demo-data/reset` (hanya profil `demo`), `GET /actuator/prometheus`; publik: `GET /actuator/health`, `/actuator/info` | ADMIN |
 
