@@ -3,6 +3,17 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
 rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
 
+## [1.4.0]
+
+### Ditambahkan
+
+- `GET /reports/roster.csv?periodId=` (ADMIN, SCHEDULER): roster satu periode sebagai CSV, satu
+  baris per penugasan (kode pairing, lapor, bebas tugas, rute, tipe pesawat, posisi, nomor pegawai,
+  nama, menit terbang). Waktu dalam zona kalender, pemisah koma, BOM UTF-8, dengan pelindung rumus
+  spreadsheet.
+
+Alasan: scheduler perlu membawa roster ke spreadsheet (ADR 0002 butir 87).
+
 ## [1.3.0]
 
 ### Ditambahkan

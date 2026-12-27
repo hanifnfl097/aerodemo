@@ -322,6 +322,13 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Hanya pairing yang sudah ada di jadwal itu.** Untuk kru, artinya periode `PUBLISHED` atau `ARCHIVED`; rekan di periode `DRAFT` tidak terlihat.
     - **Tidak masuk iCal.** Berkas `.ics` sering disinkronkan ke layanan kalender pihak ketiga, jadi nama rekan tidak ikut keluar dari aplikasi.
     - **Urutan:** posisi (`CAPTAIN`, `FIRST_OFFICER`, `PURSER`, `FLIGHT_ATTENDANT`), lalu nomor pegawai. Dijaga `ScheduleIT` dan `IcalExportIT`.
+87. **Ekspor CSV roster (v1.4.0) menambah endpoint yang tidak ada di PRD** (keputusan pemilik proyek, 27 Desember 2026). Scheduler perlu membawa roster ke spreadsheet. `GET /reports/roster.csv?periodId=` hanya untuk ADMIN dan SCHEDULER, berdampingan dengan `/reports/workload`:
+    - **Satu baris per penugasan** di pairing aktif periode itu. Slot kosong tidak ikut; pairing batal tidak ikut, sama seperti rule engine. Kru nonaktif tetap muncul bila memang ditugaskan.
+    - **Kolom:** kode pairing, lapor, bebas tugas, rute, tipe pesawat, posisi, nomor pegawai, nama, menit terbang. Lapor dan bebas tugas adalah duty pertama dan terakhir dari `DutyCalculator` untuk kelompok peran slot, jadi sama dengan kartu duty dan laporan beban kerja. Judul kolom dan nama posisi dari `messages_id.properties`.
+    - **Waktu lokal** (`yyyy-MM-dd HH:mm` dalam `calendar-zone`), bukan UTC, karena berkas ini dibaca orang. Ini pengecualian sengaja dari konvensi waktu PRD 12 yang berlaku untuk JSON.
+    - **Format:** RFC 4180 dengan pemisah koma, baris CRLF, dan BOM UTF-8 agar spreadsheet membaca nama dengan benar. Sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR diberi awalan apostrof supaya tidak dijalankan sebagai rumus (CSV injection).
+    - **Semua status periode** boleh diekspor, termasuk `DRAFT`, karena scheduler sudah melihat seluruhnya di aplikasi.
+    - **Urutan:** waktu lapor, kode pairing, posisi, lalu nomor pegawai. Dijaga `RosterCsvExportIT` dan `CsvWriterTest`.
 
 ## Keputusan pendukung (bukan penyimpangan)
 
