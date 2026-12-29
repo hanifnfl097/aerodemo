@@ -475,6 +475,7 @@ public class SwapService {
       audit.recordAs(
           null,
           SYSTEM_ACTOR,
+          null,
           AuditAction.SWAP_EXPIRED,
           saved.getId(),
           requestedPeriod(requested),

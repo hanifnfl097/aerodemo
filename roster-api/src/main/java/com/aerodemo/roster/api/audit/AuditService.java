@@ -3,7 +3,9 @@ package com.aerodemo.roster.api.audit;
 import com.aerodemo.roster.api.common.web.RequestIdFilter;
 import com.aerodemo.roster.persistence.audit.AuditEventStore;
 import com.aerodemo.roster.persistence.audit.AuditEventStore.NewAuditEvent;
+import com.aerodemo.roster.persistence.user.UserAccount;
 import com.aerodemo.roster.persistence.user.UserAccountRepository;
+import com.aerodemo.roster.persistence.user.UserRole;
 import java.time.Clock;
 import java.util.UUID;
 import org.slf4j.MDC;
@@ -38,21 +40,35 @@ public class AuditService {
     this.clock = clock;
   }
 
-  /** Records an action of the authenticated caller. */
+  /**
+   * Records an action of the authenticated caller, copying the username and the role the caller has
+   * now (ADR 0002 butir 89): a later role change must not rewrite who acted under which role.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   public UUID record(
       AuditAction action, UUID entityId, UUID periodId, Object before, Object after) {
     UUID actorId = currentUserId();
-    String actorUsername =
-        actorId == null ? null : users.findById(actorId).map(u -> u.getUsername()).orElse(null);
-    return recordAs(actorId, actorUsername, action, entityId, periodId, before, after);
+    UserAccount actor = actorId == null ? null : users.findById(actorId).orElse(null);
+    return recordAs(
+        actorId,
+        actor == null ? null : actor.getUsername(),
+        actor == null ? null : actor.getRole(),
+        action,
+        entityId,
+        periodId,
+        before,
+        after);
   }
 
-  /** Records an action whose actor is not the authenticated caller, e.g. a login attempt. */
+  /**
+   * Records an action whose actor is not the authenticated caller, e.g. a login attempt. {@code
+   * actorRole} is null for system actors.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
   public UUID recordAs(
       UUID actorId,
       String actorUsername,
+      UserRole actorRole,
       AuditAction action,
       UUID entityId,
       UUID periodId,
@@ -63,6 +79,7 @@ public class AuditService {
             clock.instant(),
             actorId,
             actorUsername,
+            actorRole == null ? null : actorRole.name(),
             action.name(),
             action.entityType().name(),
             entityId,

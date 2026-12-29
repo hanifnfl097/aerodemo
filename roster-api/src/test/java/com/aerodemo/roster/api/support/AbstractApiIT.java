@@ -183,6 +183,7 @@ public abstract class AbstractApiIT {
             .queryForList(
                 """
                 select id, action, entity_type, entity_id, roster_period_id, actor_username,
+                       actor_role,
                        before::text as before_json, after::text as after_json, request_id
                 from audit_events where action not like 'LOGIN_%'
                 """)

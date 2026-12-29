@@ -8,6 +8,7 @@ import com.aerodemo.roster.api.common.paging.PageResponse;
 import com.aerodemo.roster.persistence.audit.AuditEventStore;
 import com.aerodemo.roster.persistence.audit.AuditEventStore.AuditEventRow;
 import com.aerodemo.roster.persistence.audit.AuditEventStore.Filter;
+import com.aerodemo.roster.persistence.user.UserRole;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -51,6 +52,12 @@ class AuditController {
       Instant occurredAt,
       UUID actorUserId,
       @Schema(example = "scheduler1") String actorUsername,
+      @Schema(
+              example = "SCHEDULER",
+              description =
+                  "Peran pelaku saat aksi dicatat (sejak v1.5.0). Tidak ada untuk proses sistem"
+                      + " dan untuk kejadian yang dicatat sebelum v1.5.0.")
+          UserRole actorRole,
       @Schema(example = "ASSIGNMENT_CREATED") String action,
       @Schema(example = "ASSIGNMENT") String entityType,
       UUID entityId,
@@ -74,6 +81,9 @@ class AuditController {
       @RequestParam(required = false) AuditAction.EntityType entityType,
       @RequestParam(required = false) UUID entityId,
       @Parameter(description = "Username pelaku") @RequestParam(required = false) String actor,
+      @Parameter(description = "Peran pelaku saat aksi dicatat (sejak v1.5.0)")
+          @RequestParam(required = false)
+          UserRole actorRole,
       @RequestParam(required = false) AuditAction action,
       @Parameter(description = "Hanya kejadian setelah instan ini") @RequestParam(required = false)
           Instant since,
@@ -93,6 +103,7 @@ class AuditController {
             entityType == null ? null : entityType.name(),
             entityId,
             actor,
+            actorRole == null ? null : actorRole.name(),
             action == null ? null : action.name(),
             since,
             from,
@@ -122,6 +133,7 @@ class AuditController {
         row.occurredAt(),
         row.actorUserId(),
         row.actorUsername(),
+        row.actorRole() == null ? null : UserRole.valueOf(row.actorRole()),
         row.action(),
         row.entityType(),
         row.entityId(),

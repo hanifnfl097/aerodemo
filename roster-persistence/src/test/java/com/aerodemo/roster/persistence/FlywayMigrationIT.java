@@ -241,6 +241,18 @@ class FlywayMigrationIT {
     insertPeriod("2027-02", "2027-02-01", "2027-02-28");
   }
 
+  /** V14 (ADR 0002 butir 89): the copied actor role is one of the user roles, or empty. */
+  @Test
+  void auditActorRoleIsAUserRoleOrEmpty() {
+    String insert =
+        "insert into audit_events (actor_role, action, entity_type, entity_id)"
+            + " values (?, 'PERIOD_CREATED', 'ROSTER_PERIOD', gen_random_uuid())";
+    jdbc.update(insert, "SCHEDULER");
+    jdbc.update(insert, (Object) null);
+    assertThatThrownBy(() -> jdbc.update(insert, "PILOT"))
+        .satisfies(e -> assertThat(sqlState(e)).isEqualTo(CHECK_VIOLATION));
+  }
+
   @Test
   void auditEventsCannotBeUpdatedOrDeleted() {
     UUID id =

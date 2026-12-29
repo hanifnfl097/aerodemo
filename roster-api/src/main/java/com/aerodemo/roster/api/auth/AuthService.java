@@ -96,6 +96,7 @@ public class AuthService {
     audit.recordAs(
         user.getId(),
         user.getUsername(),
+        user.getRole(),
         AuditAction.LOGIN_SUCCEEDED,
         user.getId(),
         null,
@@ -104,11 +105,15 @@ public class AuthService {
     return issueTokens(user, now);
   }
 
-  /** The attempt is not the account owner's act, so only the attempted username is the actor. */
+  /**
+   * The attempt is not the account owner's act, so there is no actor id; the attempted username and
+   * that account's role are copied (ADR 0002 butir 89).
+   */
   private void auditFailedLogin(UserAccount user, String reason) {
     audit.recordAs(
         null,
         user.getUsername(),
+        user.getRole(),
         AuditAction.LOGIN_FAILED,
         user.getId(),
         null,
@@ -132,6 +137,7 @@ public class AuthService {
         int revoked = refreshTokens.revokeAllActive(current.getUserId(), now);
         log.warn("REFRESH_TOKEN_REUSED userId={} revokedTokens={}", current.getUserId(), revoked);
         audit.recordAs(
+            null,
             null,
             null,
             AuditAction.REFRESH_TOKEN_REUSED,

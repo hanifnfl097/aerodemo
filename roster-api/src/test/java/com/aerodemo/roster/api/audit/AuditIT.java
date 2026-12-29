@@ -2,6 +2,10 @@ package com.aerodemo.roster.api.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -128,19 +132,23 @@ class AuditIT extends RosterFixtures {
 
     assertThat(
             jdbc.queryForMap(
-                "select actor_user_id, actor_username, entity_type, entity_id from audit_events"
-                    + " where action = 'LOGIN_SUCCEEDED'"))
+                "select actor_user_id, actor_username, actor_role, entity_type, entity_id"
+                    + " from audit_events where action = 'LOGIN_SUCCEEDED'"))
         .containsEntry("actor_user_id", userId(SCHEDULER))
+        .containsEntry("actor_role", "SCHEDULER")
         .containsEntry("actor_username", SCHEDULER)
         .containsEntry("entity_type", "USER")
         .containsEntry("entity_id", userId(SCHEDULER));
     Map<String, Object> failed =
         jdbc.queryForMap(
-            "select actor_user_id, actor_username, entity_id, after::text as after_json"
+            "select actor_user_id, actor_username, actor_role, entity_id,"
+                + " after::text as after_json"
                 + " from audit_events where action = 'LOGIN_FAILED'");
     assertThat(failed)
         .containsEntry("actor_user_id", null)
         .containsEntry("actor_username", ADMIN)
+        // The account is known even though the attempt failed, so its role is too (butir 89).
+        .containsEntry("actor_role", "ADMIN")
         .containsEntry("entity_id", userId(ADMIN));
     assertThat((String) failed.get("after_json")).contains("BAD_PASSWORD");
     assertThat(
@@ -159,7 +167,62 @@ class AuditIT extends RosterFixtures {
         .perform(withJson(post("/api/v1/auth/refresh"), Map.of("refreshToken", refresh)))
         .andExpect(status().isUnauthorized());
 
-    assertSingleAudit("REFRESH_TOKEN_REUSED", userId(CREW));
+    // Recorded without an actor, so without a role (butir 89).
+    assertThat(assertSingleAudit("REFRESH_TOKEN_REUSED", userId(CREW)))
+        .containsEntry("actor_role", null);
+  }
+
+  /**
+   * v1.5.0 (ADR 0002 butir 89): the actor's role is copied when the event is recorded, so a later
+   * role change does not rewrite history; it can be filtered on, and older rows have none.
+   */
+  @Test
+  void actorRoleIsCopiedWhenRecordedAndCanBeFiltered() throws Exception {
+    UUID assignment =
+        UUID.fromString(read(assign(pairingId("P2701-T1-1"), "AD-1003", "CAPTAIN", 1), "$.id"));
+    token(ADMIN);
+    UUID eventId =
+        jdbc.queryForObject(
+            "select id from audit_events where entity_id = ?", UUID.class, assignment);
+    UUID legacy =
+        jdbc.queryForObject(
+            """
+            insert into audit_events (actor_username, action, entity_type, entity_id)
+            values ('scheduler2', 'PERIOD_CREATED', 'ROSTER_PERIOD', gen_random_uuid())
+            returning id
+            """,
+            UUID.class);
+
+    // An admin later changes the scheduler's role; the event keeps the role it was taken under.
+    jdbc.update("update users set role = 'ADMIN' where username = ?", SCHEDULER);
+    mockMvc
+        .perform(as(ADMIN, get("/api/v1/audit-events/" + eventId)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.actorUsername").value(SCHEDULER))
+        .andExpect(jsonPath("$.actorRole").value("SCHEDULER"));
+
+    mockMvc
+        .perform(as(ADMIN, get("/api/v1/audit-events?actorRole=SCHEDULER")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].actorRole").value(everyItem(is("SCHEDULER"))))
+        .andExpect(jsonPath("$.content[*].entityId").value(hasItem(assignment.toString())));
+    mockMvc
+        .perform(as(ADMIN, get("/api/v1/audit-events?actorRole=ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].actorRole").value(everyItem(is("ADMIN"))))
+        .andExpect(jsonPath("$.content[*].action").value(hasItem("LOGIN_SUCCEEDED")))
+        .andExpect(jsonPath("$.content[*].entityId").value(not(hasItem(assignment.toString()))));
+    mockMvc
+        .perform(as(ADMIN, get("/api/v1/audit-events?actorRole=PILOT")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+    // Rows recorded before v1.5.0 have no role; the field is left out.
+    mockMvc
+        .perform(as(ADMIN, get("/api/v1/audit-events/" + legacy)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.actorUsername").value("scheduler2"))
+        .andExpect(jsonPath("$.actorRole").doesNotExist());
   }
 
   /** PRD 8: the table is append-only for the application too. */

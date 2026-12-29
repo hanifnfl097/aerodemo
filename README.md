@@ -120,7 +120,7 @@ Semua jalur diawali `/api/v1`. Kontrak lengkap ada di [docs/api/openapi.json](do
 | `solver` | `GET, POST /roster-periods/{periodId}/solver-runs`, `GET /solver-runs/{id}`, `GET /solver-runs/{id}/suggestions`, `POST /solver-runs/{id}/accept`, `/cancel` | SCHEDULER |
 | `notifications` | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` | Semua pengguna, hanya notifikasi miliknya |
 | `reports` | `GET /reports/workload?periodId=`, `GET /reports/roster.csv?periodId=` | ADMIN dan SCHEDULER. CSV roster: satu baris per penugasan, waktu dalam zona kalender (ADR 0002 butir 87); posisi kabin ditulis "Pramugari/a" (butir 88) |
-| `audit` | `GET /audit-events`, `GET /audit-events/{id}` | ADMIN dan SCHEDULER |
+| `audit` | `GET /audit-events`, `GET /audit-events/{id}` | ADMIN dan SCHEDULER. Tiap kejadian membawa peran pelaku saat aksi dicatat (`actorRole`, filter `?actorRole=`; sejak v1.5.0, ADR 0002 butir 89) |
 | `ops` | `POST /admin/demo-data/reset` (hanya profil `demo`), `GET /actuator/prometheus`; publik: `GET /actuator/health`, `/actuator/info` | ADMIN |
 
 Konvensi (PRD 12):

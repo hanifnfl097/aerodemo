@@ -51,6 +51,7 @@ class JdbcStoresIT {
             at,
             userId,
             "scheduler9",
+            "SCHEDULER",
             action,
             "ASSIGNMENT",
             entity,
@@ -69,6 +70,7 @@ class JdbcStoresIT {
     assertThat(row.occurredAt()).isEqualTo(T0);
     assertThat(row.actorUserId()).isEqualTo(userId);
     assertThat(row.actorUsername()).isEqualTo("scheduler9");
+    assertThat(row.actorRole()).isEqualTo("SCHEDULER");
     assertThat(row.action()).isEqualTo("ASSIGNMENT_DELETED");
     assertThat(row.entityType()).isEqualTo("ASSIGNMENT");
     assertThat(row.entityId()).isEqualTo(entity);
@@ -88,13 +90,16 @@ class JdbcStoresIT {
 
     Page<AuditEventRow> all =
         audit.search(
-            new Filter(null, null, null, null, null, null, null, null), 0, 2, Sort.Direction.DESC);
+            new Filter(null, null, null, null, null, null, null, null, null),
+            0,
+            2,
+            Sort.Direction.DESC);
     assertThat(all.getTotalElements()).isEqualTo(3);
     assertThat(all.getContent()).extracting(AuditEventRow::id).containsExactly(newest, middle);
     assertThat(
             audit
                 .search(
-                    new Filter(null, null, null, null, null, null, null, null),
+                    new Filter(null, null, null, null, null, null, null, null, null),
                     0,
                     2,
                     Sort.Direction.ASC)
@@ -105,7 +110,7 @@ class JdbcStoresIT {
     assertThat(
             audit
                 .search(
-                    new Filter(period, null, null, null, null, null, null, null),
+                    new Filter(period, null, null, null, null, null, null, null, null),
                     0,
                     20,
                     Sort.Direction.DESC)
@@ -120,6 +125,7 @@ class JdbcStoresIT {
                         "ASSIGNMENT",
                         entity,
                         "scheduler9",
+                        "SCHEDULER",
                         "ASSIGNMENT_CREATED",
                         null,
                         null,
@@ -134,7 +140,7 @@ class JdbcStoresIT {
     assertThat(
             audit
                 .search(
-                    new Filter(null, null, null, null, null, T0, null, null),
+                    new Filter(null, null, null, null, null, null, T0, null, null),
                     0,
                     20,
                     Sort.Direction.DESC)
@@ -144,13 +150,23 @@ class JdbcStoresIT {
     assertThat(
             audit
                 .search(
-                    new Filter(null, null, null, null, null, null, T0, T0.plusSeconds(120)),
+                    new Filter(null, null, null, null, null, null, null, T0, T0.plusSeconds(120)),
                     0,
                     20,
                     Sort.Direction.DESC)
                 .getContent())
         .extracting(AuditEventRow::id)
         .containsExactly(middle, oldest);
+    // v1.5.0: the actor role filters too (ADR 0002 butir 89).
+    assertThat(
+            audit
+                .search(
+                    new Filter(null, null, null, null, "ADMIN", null, null, null, null),
+                    0,
+                    20,
+                    Sort.Direction.DESC)
+                .getTotalElements())
+        .isZero();
   }
 
   @Test

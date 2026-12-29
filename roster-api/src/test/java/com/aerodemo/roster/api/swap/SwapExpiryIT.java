@@ -70,6 +70,8 @@ class SwapExpiryIT extends RosterFixtures {
     assertThat(statusOf(id)).isEqualTo("EXPIRED");
     Map<String, Object> audit = assertSingleAudit(before, "SWAP_EXPIRED", id);
     assertThat(audit).containsEntry("actor_username", "system");
+    // A system actor has no role (ADR 0002 butir 89).
+    assertThat(audit).containsEntry("actor_role", null);
     for (String user : List.of(CREW, TARGET)) {
       assertThat(notificationsOf(user))
           .anySatisfy(

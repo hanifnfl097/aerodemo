@@ -107,6 +107,15 @@ class SolverWorkerIT {
                 String.class,
                 runId))
         .isEqualTo(SolverWorker.SYSTEM_ACTOR);
+    // A system actor has no role (ADR 0002 butir 89).
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from audit_events"
+                    + " where action = 'SOLVER_RUN_COMPLETED' and entity_id = ?"
+                    + " and actor_role is null",
+                Integer.class,
+                runId))
+        .isEqualTo(1);
   }
 
   @Test

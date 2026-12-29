@@ -3,6 +3,19 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/); versi mengikuti tag
 rilis. Kontrak `/api/v1` hanya bertambah sejak v0.5.0 (docs/api/CONTRACT.md bagian 1).
 
+## [1.5.0]
+
+### Ditambahkan
+
+- `AuditEvent.actorRole` (`ADMIN`, `SCHEDULER`, `CREW`): peran pelaku saat aksi dicatat, pada
+  `GET /audit-events` dan `GET /audit-events/{id}`. Tidak dikirim untuk proses sistem dan untuk
+  kejadian yang dicatat sebelum v1.5.0.
+- Filter `actorRole` di `GET /audit-events`.
+- Migrasi `V14__audit_actor_role.sql`: kolom `audit_events.actor_role`.
+
+Alasan: jejak audit perlu menunjukkan peran yang dipakai saat aksi, karena peran pengguna bisa
+diubah kemudian (ADR 0002 butir 89).
+
 ## [1.4.1]
 
 ### Diubah

@@ -281,6 +281,19 @@ dari kontrak.
 
 Semua perubahan di bawah aditif (aturan 1) dan lolos `oasdiff breaking`.
 
+### v1.5.0
+
+Agar jejak audit menunjukkan peran pelaku (ADR 0002 butir 89):
+
+- `AuditEvent.actorRole` (enum `ADMIN`, `SCHEDULER`, `CREW`) pada `GET /audit-events` dan
+  `GET /audit-events/{id}`: peran pelaku saat aksi dicatat, disalin seperti `actorUsername`, jadi
+  perubahan peran sesudahnya tidak mengubahnya. Tidak dikirim untuk proses sistem (`actorUsername`
+  `system`), pemakaian ulang refresh token, dan kejadian yang dicatat sebelum v1.5.0. Login gagal
+  membawa peran akun yang dicoba.
+- `GET /audit-events?actorRole=` menyaring menurut peran itu; nilai di luar enum 400
+  `MALFORMED_REQUEST`, sama seperti filter enum lain. Kejadian tanpa peran tidak ikut bila filter
+  dipakai.
+
 ### v1.4.0
 
 Agar scheduler bisa membawa roster ke spreadsheet (ADR 0002 butir 87):

@@ -330,6 +330,13 @@ Membaca PRD secara utuh menemukan beberapa bagian yang bertentangan atau tidak b
     - **Semua status periode** boleh diekspor, termasuk `DRAFT`, karena scheduler sudah melihat seluruhnya di aplikasi.
     - **Urutan:** waktu lapor, kode pairing, posisi, lalu nomor pegawai. Dijaga `RosterCsvExportIT` dan `CsvWriterTest`.
 88. **Label posisi kabin diseragamkan menjadi "Pramugari/a" (v1.4.1)** (keputusan pemilik proyek, 27 Desember 2026). `position.FLIGHT_ATTENDANT` di `messages_id.properties` semula "Awak kabin", sedangkan aplikasi web menulis "Pramugari/a". Label ini dipakai kolom Posisi di CSV roster (butir 87) dan teks notifikasi penugasan dan tukar jadwal, jadi keduanya kini sama dengan aplikasi web. Kode enum `FLIGHT_ATTENDANT` dan kontrak API tidak berubah. Teks notifikasi disimpan saat dibuat, sehingga notifikasi lama tetap bertuliskan "Awak kabin". Dijaga `RosterCsvExportIT` dan `PublishedChangesIT`.
+89. **Peran pelaku dicatat di jejak audit (v1.5.0)** (keputusan pemilik proyek, 29 Desember 2026). PRD 7.7 hanya menyalin `actor_username`. Kolom baru `audit_events.actor_role` (migrasi `V14`, nilai `ADMIN`, `SCHEDULER`, `CREW`, atau kosong) menyalin peran pelaku **saat aksi dicatat**, sama seperti username, karena admin bisa mengubah peran pengguna lewat `PATCH /users/{id}` dan jejak harus tetap menunjukkan peran yang dipakai saat itu. Aturannya:
+    - **Pengguna yang masuk:** peran akunnya saat itu.
+    - **Login gagal:** peran akun yang dicoba, karena akunnya dikenal walau tanpa `actor_user_id`.
+    - **Proses sistem** (swap kedaluwarsa, worker solver) **dan pemakaian ulang refresh token:** kosong.
+    - **Kejadian sebelum v1.5.0:** kosong. Tabelnya hanya-tambah, jadi baris lama tidak diisi ulang; mengisinya dari peran sekarang juga bisa mencatat peran yang salah.
+
+    Kontrak bertambah `AuditEvent.actorRole` (tidak dikirim bila kosong) dan filter `actorRole` di `GET /audit-events`; nilai di luar enum dibalas 400. Dijaga `AuditIT`, `SwapExpiryIT`, `SolverWorkerIT`, `JdbcStoresIT`, dan `FlywayMigrationIT`.
 
 ## Keputusan pendukung (bukan penyimpangan)
 

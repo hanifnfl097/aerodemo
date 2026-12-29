@@ -225,6 +225,8 @@ public class SolverWorker {
                       clock.instant(),
                       null,
                       SYSTEM_ACTOR,
+                      // A system actor has no role (ADR 0002 butir 89).
+                      null,
                       "SOLVER_RUN_COMPLETED",
                       "SOLVER_RUN",
                       run.id(),

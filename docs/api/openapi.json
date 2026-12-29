@@ -2923,6 +2923,15 @@
             "type" : "string"
           }
         }, {
+          "description" : "Peran pelaku saat aksi dicatat (sejak v1.5.0)",
+          "in" : "query",
+          "name" : "actorRole",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ADMIN", "SCHEDULER", "CREW" ]
+          }
+        }, {
           "in" : "query",
           "name" : "action",
           "required" : false,
@@ -16829,6 +16838,12 @@
           "action" : {
             "type" : "string",
             "example" : "ASSIGNMENT_CREATED"
+          },
+          "actorRole" : {
+            "type" : "string",
+            "description" : "Peran pelaku saat aksi dicatat (sejak v1.5.0). Tidak ada untuk proses sistem dan untuk kejadian yang dicatat sebelum v1.5.0.",
+            "enum" : [ "ADMIN", "SCHEDULER", "CREW" ],
+            "example" : "SCHEDULER"
           },
           "actorUserId" : {
             "type" : "string",

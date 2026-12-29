@@ -26,7 +26,7 @@ import org.springframework.stereotype.Repository;
 public class AuditEventStore {
 
   private static final String COLUMNS =
-      "id, occurred_at, actor_user_id, actor_username, action, entity_type, entity_id,"
+      "id, occurred_at, actor_user_id, actor_username, actor_role, action, entity_type, entity_id,"
           + " roster_period_id, before::text as before_json, after::text as after_json, request_id";
 
   private final NamedParameterJdbcTemplate jdbc;
@@ -40,6 +40,7 @@ public class AuditEventStore {
       Instant occurredAt,
       UUID actorUserId,
       String actorUsername,
+      String actorRole,
       String action,
       String entityType,
       UUID entityId,
@@ -53,6 +54,7 @@ public class AuditEventStore {
       Instant occurredAt,
       UUID actorUserId,
       String actorUsername,
+      String actorRole,
       String action,
       String entityType,
       UUID entityId,
@@ -70,6 +72,7 @@ public class AuditEventStore {
       String entityType,
       UUID entityId,
       String actorUsername,
+      String actorRole,
       String action,
       Instant since,
       Instant from,
@@ -81,6 +84,7 @@ public class AuditEventStore {
             .addValue("occurredAt", utc(event.occurredAt()))
             .addValue("actorUserId", event.actorUserId())
             .addValue("actorUsername", event.actorUsername())
+            .addValue("actorRole", event.actorRole())
             .addValue("action", event.action())
             .addValue("entityType", event.entityType())
             .addValue("entityId", event.entityId())
@@ -90,10 +94,11 @@ public class AuditEventStore {
             .addValue("requestId", event.requestId());
     return jdbc.queryForObject(
         """
-        insert into audit_events (occurred_at, actor_user_id, actor_username, action, entity_type,
-                                  entity_id, roster_period_id, before, after, request_id)
-        values (:occurredAt, :actorUserId, :actorUsername, :action, :entityType, :entityId,
-                :periodId, cast(:before as jsonb), cast(:after as jsonb), :requestId)
+        insert into audit_events (occurred_at, actor_user_id, actor_username, actor_role, action,
+                                  entity_type, entity_id, roster_period_id, before, after,
+                                  request_id)
+        values (:occurredAt, :actorUserId, :actorUsername, :actorRole, :action, :entityType,
+                :entityId, :periodId, cast(:before as jsonb), cast(:after as jsonb), :requestId)
         returning id
         """,
         params,
@@ -133,6 +138,10 @@ public class AuditEventStore {
     if (filter.actorUsername() != null) {
       where.add("actor_username = :actor");
       params.addValue("actor", filter.actorUsername());
+    }
+    if (filter.actorRole() != null) {
+      where.add("actor_role = :actorRole");
+      params.addValue("actorRole", filter.actorRole());
     }
     if (filter.action() != null) {
       where.add("action = :action");
@@ -180,6 +189,7 @@ public class AuditEventStore {
         rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
         rs.getObject("actor_user_id", UUID.class),
         rs.getString("actor_username"),
+        rs.getString("actor_role"),
         rs.getString("action"),
         rs.getString("entity_type"),
         rs.getObject("entity_id", UUID.class),
